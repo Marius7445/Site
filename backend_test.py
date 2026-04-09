@@ -114,17 +114,22 @@ class FiveSurfaceAPITester:
             "POST",
             "auth/login",
             200,
-            data={"email": "admin@fivesurface.com", "password": "FiveSurface2024!"}
+            data={"email": "adminbyyurofrfr@thyro.eu", "password": "moijesuisbeaumaistyroaussi1432567..//yuieo"}
         )
         
         if success and 'id' in response:
+            # Check for access_token in response (localStorage fallback)
+            if 'access_token' in response:
+                self.admin_token = response['access_token']
+                self.log("✅ Admin login successful with access_token in response")
+                return True
             # Check if cookies are set
-            if 'access_token' in self.session.cookies:
+            elif 'access_token' in self.session.cookies:
                 self.admin_token = self.session.cookies['access_token']
                 self.log("✅ Admin login successful with cookies")
                 return True
             else:
-                self.log("❌ Admin login missing cookies")
+                self.log("❌ Admin login missing both token and cookies")
                 return False
         return False
 
@@ -145,7 +150,12 @@ class FiveSurfaceAPITester:
         
         if success and 'id' in response:
             self.test_user_id = response['id']
-            if 'access_token' in self.session.cookies:
+            # Check for access_token in response (localStorage fallback)
+            if 'access_token' in response:
+                self.user_token = response['access_token']
+                self.log("✅ User registration successful with access_token in response")
+                return True
+            elif 'access_token' in self.session.cookies:
                 self.user_token = self.session.cookies['access_token']
                 self.log("✅ User registration successful with cookies")
                 return True
@@ -154,6 +164,26 @@ class FiveSurfaceAPITester:
     def test_auth_me(self):
         """Test getting current user info"""
         return self.run_test("Get Current User", "GET", "auth/me", 200)[0]
+
+    def test_auth_me_with_bearer_token(self):
+        """Test /api/auth/me with Bearer token authentication"""
+        if not self.admin_token:
+            self.log("❌ No admin token available for Bearer test")
+            return False
+        
+        headers = {'Authorization': f'Bearer {self.admin_token}'}
+        success, response = self.run_test(
+            "Get Current User with Bearer Token", 
+            "GET", 
+            "auth/me", 
+            200, 
+            headers=headers
+        )
+        
+        if success and 'id' in response and response.get('role') == 'admin':
+            self.log("✅ Bearer token authentication working for admin user")
+            return True
+        return False
 
     def test_logout(self):
         """Test logout"""
@@ -402,6 +432,7 @@ class FiveSurfaceAPITester:
             return False
         
         self.test_auth_me()
+        self.test_auth_me_with_bearer_token()
         self.test_logout()
         
         # User registration and operations

@@ -3,6 +3,24 @@ import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
+// Create axios instance with credentials
+const api = axios.create({
+  baseURL: API_URL,
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+});
+
+// Add token to requests if available
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('access_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 const AuthContext = createContext(null);
 
 export const useAuth = () => {
@@ -18,21 +36,19 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   const checkAuth = useCallback(async () => {
-    // CRITICAL: Skip /me check if returning from OAuth callback
-    // AuthCallback will handle session setup
+    // Skip if on OAuth callback
     if (window.location.hash?.includes('session_id=') || 
-        window.location.search?.includes('auth=success') ||
+        window.location.pathname === '/auth/callback' ||
         window.location.search?.includes('code=')) {
       setLoading(false);
       return;
     }
 
     try {
-      const response = await axios.get(`${API_URL}/api/auth/me`, {
-        withCredentials: true
-      });
+      const response = await api.get('/api/auth/me');
       setUser(response.data);
     } catch (error) {
+      localStorage.removeItem('access_token');
       setUser(false);
     } finally {
       setLoading(false);
@@ -44,35 +60,37 @@ export const AuthProvider = ({ children }) => {
   }, [checkAuth]);
 
   const login = async (email, password) => {
-    const response = await axios.post(`${API_URL}/api/auth/login`, 
-      { email, password },
-      { withCredentials: true }
-    );
+    const response = await api.post('/api/auth/login', { email, password });
+    // Store token from response if provided (fallback for cookie issues)
+    if (response.data.access_token) {
+      localStorage.setItem('access_token', response.data.access_token);
+    }
     setUser(response.data);
     return response.data;
   };
 
   const register = async (email, password, name) => {
-    const response = await axios.post(`${API_URL}/api/auth/register`,
-      { email, password, name },
-      { withCredentials: true }
-    );
+    const response = await api.post('/api/auth/register', { email, password, name });
+    if (response.data.access_token) {
+      localStorage.setItem('access_token', response.data.access_token);
+    }
     setUser(response.data);
     return response.data;
   };
 
   const logout = async () => {
     try {
-      await axios.post(`${API_URL}/api/auth/logout`, {}, { withCredentials: true });
+      await api.post('/api/auth/logout');
     } catch (e) {
       console.error('Logout error:', e);
     }
+    localStorage.removeItem('access_token');
     setUser(false);
   };
 
   const loginWithDiscord = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/auth/discord`);
+      const response = await api.get('/api/auth/discord');
       window.location.href = response.data.url;
     } catch (error) {
       console.error('Discord login error:', error);
@@ -80,14 +98,13 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     const redirectUrl = window.location.origin + '/auth/callback';
     window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
   };
 
   const loginWithGitHub = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/auth/github`);
+      const response = await api.get('/api/auth/github');
       window.location.href = response.data.url;
     } catch (error) {
       console.error('GitHub login error:', error);
@@ -95,16 +112,21 @@ export const AuthProvider = ({ children }) => {
   };
 
   const processGoogleSession = async (sessionId) => {
-    const response = await axios.post(`${API_URL}/api/auth/google/session`,
-      { session_id: sessionId },
-      { withCredentials: true }
-    );
+    const response = await api.post('/api/auth/google/session', { session_id: sessionId });
+    if (response.data.access_token) {
+      localStorage.setItem('access_token', response.data.access_token);
+    }
     setUser(response.data);
     return response.data;
   };
 
   const refreshUser = async () => {
-    await checkAuth();
+    try {
+      const response = await api.get('/api/auth/me');
+      setUser(response.data);
+    } catch (error) {
+      setUser(false);
+    }
   };
 
   const value = {
@@ -129,3 +151,5 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
+
+export { api };

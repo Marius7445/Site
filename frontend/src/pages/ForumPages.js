@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import axios from 'axios';
 import { 
   ChatCircle, 
   PushPin, 
@@ -9,9 +8,10 @@ import {
   Plus,
   CaretRight,
   Clock,
-  User
+  User,
+  Eye
 } from '@phosphor-icons/react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, api } from '../context/AuthContext';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -25,8 +25,8 @@ const ForumCategoriesPage = () => {
     const fetchData = async () => {
       try {
         const [catRes, postsRes] = await Promise.all([
-          axios.get(`${API_URL}/api/forum/categories`),
-          axios.get(`${API_URL}/api/forum/posts?limit=5`)
+          api.get(`${API_URL}/api/forum/categories`),
+          api.get(`${API_URL}/api/forum/posts?limit=5`)
         ]);
         setCategories(catRes.data);
         setRecentPosts(postsRes.data.posts);
@@ -139,8 +139,8 @@ const ForumCategoryPage = () => {
       setLoading(true);
       try {
         const [catRes, postsRes] = await Promise.all([
-          axios.get(`${API_URL}/api/forum/categories`),
-          axios.get(`${API_URL}/api/forum/posts?category=${categoryId}&page=${page}`)
+          api.get(`${API_URL}/api/forum/categories`),
+          api.get(`${API_URL}/api/forum/posts?category=${categoryId}&page=${page}`)
         ]);
         const cat = catRes.data.find(c => c.id === categoryId);
         setCategory(cat);
@@ -267,7 +267,7 @@ const ForumPostPage = () => {
 
   const fetchPost = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/forum/posts/${postId}`);
+      const response = await api.get(`${API_URL}/api/forum/posts/${postId}`);
       setPost(response.data);
     } catch (error) {
       console.error('Error:', error);
@@ -284,7 +284,7 @@ const ForumPostPage = () => {
     if (!replyContent.trim()) return;
     setSubmitting(true);
     try {
-      await axios.post(
+      await api.post(
         `${API_URL}/api/forum/posts/${postId}/replies`,
         { content: replyContent },
         { withCredentials: true }
@@ -454,7 +454,7 @@ const NewPostPage = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    axios.get(`${API_URL}/api/forum/categories`)
+    api.get(`${API_URL}/api/forum/categories`)
       .then(res => setCategories(res.data))
       .catch(console.error);
   }, []);
@@ -464,7 +464,7 @@ const NewPostPage = () => {
     if (!title.trim() || !content.trim()) return;
     setLoading(true);
     try {
-      const response = await axios.post(
+      const response = await api.post(
         `${API_URL}/api/forum/posts`,
         { title, content, category },
         { withCredentials: true }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, api } from '../context/AuthContext';
 import { 
   House, 
   Compass, 
@@ -23,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -45,7 +44,7 @@ const Header = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      axios.get(`${API_URL}/api/notifications/unread-count`, { withCredentials: true })
+      api.get(`${API_URL}/api/notifications/unread-count`, { withCredentials: true })
         .then(res => setUnreadCount(res.data.count))
         .catch(() => {});
     }

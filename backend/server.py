@@ -278,6 +278,8 @@ async def register(data: UserRegister, response: Response):
     created_user = await db.users.find_one({"_id": result.inserted_id})
     result_user = serialize_doc(created_user)
     result_user.pop("password_hash", None)
+    # Include token in response for localStorage fallback
+    result_user["access_token"] = access_token
     return result_user
 
 @api_router.post("/auth/login")
@@ -329,6 +331,8 @@ async def login(data: UserLogin, response: Response, request: Request):
     
     result = serialize_doc(user)
     result.pop("password_hash", None)
+    # Include token in response for localStorage fallback
+    result["access_token"] = access_token
     return result
 
 @api_router.post("/auth/logout")

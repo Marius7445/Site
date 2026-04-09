@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import axios from 'axios';
 import { 
   MagnifyingGlass, 
   Heart, 
@@ -10,7 +9,7 @@ import {
   SortAscending,
   Sparkle
 } from '@phosphor-icons/react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, api } from '../context/AuthContext';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -34,7 +33,7 @@ const ExplorePage = () => {
       });
       if (search) params.append('search', search);
 
-      const response = await axios.get(`${API_URL}/api/explore?${params}`);
+      const response = await api.get(`${API_URL}/api/explore?${params}`);
       setTextures(response.data.textures);
       setTotalPages(response.data.pages);
     } catch (error) {
@@ -50,7 +49,7 @@ const ExplorePage = () => {
   const handleLike = async (textureId) => {
     if (!isAuthenticated) return;
     try {
-      const response = await axios.post(
+      const response = await api.post(
         `${API_URL}/api/textures/${textureId}/like`,
         {},
         { withCredentials: true }

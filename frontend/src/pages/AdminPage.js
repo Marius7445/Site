@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, api } from '../context/AuthContext';
 import {
   Users,
   Crown,
@@ -35,7 +34,7 @@ const AdminPage = () => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`${API_URL}/api/admin/users?page=${page}`, {
+      const response = await api.get(`${API_URL}/api/admin/users?page=${page}`, {
         withCredentials: true
       });
       setUsers(response.data.users);
@@ -48,7 +47,7 @@ const AdminPage = () => {
 
   const togglePremium = async (userId) => {
     try {
-      const response = await axios.post(
+      const response = await api.post(
         `${API_URL}/api/admin/users/${userId}/premium`,
         {},
         { withCredentials: true }
@@ -64,7 +63,7 @@ const AdminPage = () => {
   const banUser = async (userId) => {
     if (!window.confirm('Bannir cet utilisateur ?')) return;
     try {
-      await axios.post(
+      await api.post(
         `${API_URL}/api/admin/users/${userId}/ban`,
         {},
         { withCredentials: true }
@@ -80,7 +79,7 @@ const AdminPage = () => {
   const deleteUser = async (userId) => {
     if (!window.confirm('Supprimer cet utilisateur et toutes ses données ?')) return;
     try {
-      await axios.delete(
+      await api.delete(
         `${API_URL}/api/admin/users/${userId}`,
         { withCredentials: true }
       );

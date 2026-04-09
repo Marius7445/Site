@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, api } from '../context/AuthContext';
 import {
   User,
   Crown,
@@ -37,7 +36,7 @@ const ProfilePage = () => {
 
   const fetchTextures = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/my/textures`, {
+      const response = await api.get(`${API_URL}/api/my/textures`, {
         withCredentials: true
       });
       setTextures(response.data);
@@ -49,7 +48,7 @@ const ProfilePage = () => {
 
   const handleSave = async () => {
     try {
-      await axios.put(
+      await api.put(
         `${API_URL}/api/users/me`,
         { name, bio },
         { withCredentials: true }
@@ -249,8 +248,8 @@ const UserProfilePage = () => {
     const fetchProfile = async () => {
       try {
         const [userRes, texturesRes] = await Promise.all([
-          axios.get(`${API_URL}/api/users/${userId}`),
-          axios.get(`${API_URL}/api/users/${userId}/textures`, { withCredentials: true })
+          api.get(`${API_URL}/api/users/${userId}`),
+          api.get(`${API_URL}/api/users/${userId}/textures`, { withCredentials: true })
         ]);
         setProfile(userRes.data);
         setTextures(texturesRes.data);
@@ -267,9 +266,9 @@ const UserProfilePage = () => {
     if (!isAuthenticated) return;
     try {
       if (isFollowing) {
-        await axios.post(`${API_URL}/api/users/${userId}/unfollow`, {}, { withCredentials: true });
+        await api.post(`${API_URL}/api/users/${userId}/unfollow`, {}, { withCredentials: true });
       } else {
-        await axios.post(`${API_URL}/api/users/${userId}/follow`, {}, { withCredentials: true });
+        await api.post(`${API_URL}/api/users/${userId}/follow`, {}, { withCredentials: true });
       }
       setIsFollowing(!isFollowing);
       setProfile(p => ({
@@ -448,8 +447,8 @@ const RankingPage = () => {
     const fetchRankings = async () => {
       try {
         const [usersRes, texturesRes] = await Promise.all([
-          axios.get(`${API_URL}/api/ranking/users?limit=20`),
-          axios.get(`${API_URL}/api/ranking/textures?limit=20`)
+          api.get(`${API_URL}/api/ranking/users?limit=20`),
+          api.get(`${API_URL}/api/ranking/textures?limit=20`)
         ]);
         setUsers(usersRes.data);
         setTextures(texturesRes.data);
@@ -624,7 +623,7 @@ const NotificationsPage = () => {
 
   const fetchNotifications = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/notifications`, {
+      const response = await api.get(`${API_URL}/api/notifications`, {
         withCredentials: true
       });
       setNotifications(response.data);
@@ -636,7 +635,7 @@ const NotificationsPage = () => {
 
   const markAllRead = async () => {
     try {
-      await axios.post(`${API_URL}/api/notifications/read-all`, {}, { withCredentials: true });
+      await api.post(`${API_URL}/api/notifications/read-all`, {}, { withCredentials: true });
       setNotifications(notifications.map(n => ({ ...n, read: true })));
     } catch (error) {
       console.error('Error:', error);

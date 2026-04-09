@@ -1,8 +1,7 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, api } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
 import { 
   Upload, 
   FileArrowDown, 
@@ -94,7 +93,7 @@ const ConverterPage = () => {
       formData.append('file', file);
       formData.append('name', file.name.replace(/\.[^/.]+$/, ''));
 
-      const uploadResponse = await axios.post(
+      const uploadResponse = await api.post(
         `${API_URL}/api/textures/upload`,
         formData,
         { 
@@ -108,7 +107,7 @@ const ConverterPage = () => {
       setConverting(true);
 
       // Step 2: Convert to DDS
-      const convertResponse = await axios.post(
+      const convertResponse = await api.post(
         `${API_URL}/api/textures/${uploadResponse.data.id}/convert-dds?compression=${compression}`,
         {},
         { withCredentials: true }
@@ -127,7 +126,7 @@ const ConverterPage = () => {
     if (!uploadedTexture) return;
     
     try {
-      const response = await axios.get(
+      const response = await api.get(
         `${API_URL}/api/textures/${uploadedTexture.id}/download-dds`,
         { 
           withCredentials: true,

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import { useAuth, api } from '../context/AuthContext';
 import { 
   Upload, 
   Folder, 
@@ -212,7 +211,7 @@ const EditorPanel = ({ texture, onUpdate, onClose }) => {
   const handleResize = async () => {
     setLoading(true);
     try {
-      await axios.post(
+      await api.post(
         `${API_URL}/api/textures/${texture.id}/resize?width=${resizeWidth}&height=${resizeHeight}`,
         {},
         { withCredentials: true }
@@ -227,7 +226,7 @@ const EditorPanel = ({ texture, onUpdate, onClose }) => {
   const handleApplyColor = async () => {
     setLoading(true);
     try {
-      await axios.post(
+      await api.post(
         `${API_URL}/api/textures/${texture.id}/apply-color`,
         null,
         { 
@@ -245,7 +244,7 @@ const EditorPanel = ({ texture, onUpdate, onClose }) => {
   const handleGeneratePBR = async () => {
     setLoading(true);
     try {
-      await axios.post(
+      await api.post(
         `${API_URL}/api/textures/${texture.id}/generate-pbr`,
         {},
         { withCredentials: true }
@@ -262,7 +261,7 @@ const EditorPanel = ({ texture, onUpdate, onClose }) => {
 
   const handleDownloadZip = async () => {
     try {
-      const response = await axios.get(
+      const response = await api.get(
         `${API_URL}/api/textures/${texture.id}/export-zip`,
         { 
           withCredentials: true,
@@ -519,7 +518,7 @@ const StudioPage = () => {
     if (!isAuthenticated) return;
     try {
       const params = currentFolder ? `?folder_id=${currentFolder}` : '';
-      const response = await axios.get(`${API_URL}/api/my/textures${params}`, {
+      const response = await api.get(`${API_URL}/api/my/textures${params}`, {
         withCredentials: true
       });
       setTextures(response.data);
@@ -532,7 +531,7 @@ const StudioPage = () => {
   const fetchFolders = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
-      const response = await axios.get(`${API_URL}/api/folders`, {
+      const response = await api.get(`${API_URL}/api/folders`, {
         withCredentials: true
       });
       setFolders(response.data);
@@ -556,7 +555,7 @@ const StudioPage = () => {
       }
 
       try {
-        await axios.post(`${API_URL}/api/textures/upload`, formData, {
+        await api.post(`${API_URL}/api/textures/upload`, formData, {
           withCredentials: true,
           headers: { 'Content-Type': 'multipart/form-data' }
         });
@@ -571,7 +570,7 @@ const StudioPage = () => {
   const handleDeleteTexture = async (textureId) => {
     if (!window.confirm('Supprimer cette texture ?')) return;
     try {
-      await axios.delete(`${API_URL}/api/textures/${textureId}`, {
+      await api.delete(`${API_URL}/api/textures/${textureId}`, {
         withCredentials: true
       });
       if (selectedTexture?.id === textureId) {
@@ -586,7 +585,7 @@ const StudioPage = () => {
   const handleCreateFolder = async () => {
     if (!newFolderName.trim()) return;
     try {
-      await axios.post(`${API_URL}/api/folders`, {
+      await api.post(`${API_URL}/api/folders`, {
         name: newFolderName,
         parent_id: currentFolder
       }, { withCredentials: true });
@@ -601,7 +600,7 @@ const StudioPage = () => {
   const handleTextureUpdate = () => {
     fetchTextures();
     if (selectedTexture) {
-      axios.get(`${API_URL}/api/textures/${selectedTexture.id}`, { withCredentials: true })
+      api.get(`${API_URL}/api/textures/${selectedTexture.id}`, { withCredentials: true })
         .then(res => setSelectedTexture(res.data))
         .catch(console.error);
     }
