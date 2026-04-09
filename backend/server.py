@@ -150,6 +150,15 @@ class ForumReplyCreate(BaseModel):
 class CommentCreate(BaseModel):
     content: str
 
+class MappingCreate(BaseModel):
+    name: str
+    description: Optional[str] = ""
+    map_x: float
+    map_z: float
+    category: Optional[str] = "building"
+    images: Optional[List[str]] = []
+    download_url: Optional[str] = ""
+
 # ===================== DDS CONVERSION =====================
 
 def convert_to_dds(image_data: bytes, compression: str = "DXT5") -> bytes:
@@ -1502,6 +1511,173 @@ async def admin_get_stats(admin: dict = Depends(require_admin)):
     }
     return stats
 
+# ===================== MAPPINGS (Los Santos Map) =====================
+
+@api_router.get("/mappings")
+async def get_mappings(category: Optional[str] = None, search: Optional[str] = None):
+    query = {}
+    if category:
+        query["category"] = category
+    if search:
+        query["name"] = {"$regex": search, "$options": "i"}
+    
+    cursor = db.mappings.find(query).sort("created_at", -1).limit(100)
+    mappings = []
+    async for doc in cursor:
+        m = serialize_doc(doc)
+        # Get creator info
+        creator = await db.users.find_one({"_id": ObjectId(m["user_id"])}, {"_id": 0, "name": 1, "avatar": 1, "is_premium": 1})
+        m["creator"] = creator or {"name": "Unknown", "avatar": "", "is_premium": False}
+        mappings.append(m)
+    return mappings
+
+@api_router.get("/mappings/{mapping_id}")
+async def get_mapping(mapping_id: str):
+    doc = await db.mappings.find_one({"id": mapping_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Mapping not found")
+    m = serialize_doc(doc)
+    creator = await db.users.find_one({"_id": ObjectId(m["user_id"])}, {"_id": 0, "name": 1, "avatar": 1, "is_premium": 1, "badges": 1})
+    m["creator"] = creator or {"name": "Unknown"}
+    return m
+
+@api_router.post("/mappings")
+async def create_mapping(data: MappingCreate, user: dict = Depends(get_current_user)):
+    if not user.get("is_premium"):
+        raise HTTPException(status_code=403, detail="Premium requis pour ajouter des mappings")
+    
+    mapping_id = str(uuid.uuid4())
+    mapping = {
+        "id": mapping_id,
+        "name": data.name,
+        "description": data.description,
+        "map_x": data.map_x,
+        "map_z": data.map_z,
+        "category": data.category,
+        "images": data.images,
+        "download_url": data.download_url,
+        "user_id": user["id"],
+        "likes": [],
+        "downloads": 0,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.mappings.insert_one(mapping)
+    
+    # Update user badge for mapping count
+    mapping_count = await db.mappings.count_documents({"user_id": user["id"]})
+    badges_to_add = []
+    if mapping_count >= 1:
+        badges_to_add.append("Premier Mapping")
+    if mapping_count >= 5:
+        badges_to_add.append("Mappeur Actif")
+    if mapping_count >= 20:
+        badges_to_add.append("Mappeur Expert")
+    if badges_to_add:
+        await db.users.update_one(
+            {"_id": ObjectId(user["id"])},
+            {"$addToSet": {"badges": {"$each": badges_to_add}}}
+        )
+    
+    result = {k: v for k, v in mapping.items() if k != "_id"}
+    return result
+
+@api_router.delete("/mappings/{mapping_id}")
+async def delete_mapping(mapping_id: str, user: dict = Depends(get_current_user)):
+    mapping = await db.mappings.find_one({"id": mapping_id})
+    if not mapping:
+        raise HTTPException(status_code=404, detail="Mapping not found")
+    if mapping["user_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized")
+    await db.mappings.delete_one({"id": mapping_id})
+    return {"message": "Mapping deleted"}
+
+@api_router.post("/mappings/{mapping_id}/like")
+async def like_mapping(mapping_id: str, user: dict = Depends(get_current_user)):
+    mapping = await db.mappings.find_one({"id": mapping_id})
+    if not mapping:
+        raise HTTPException(status_code=404, detail="Mapping not found")
+    
+    likes = mapping.get("likes", [])
+    if user["id"] in likes:
+        await db.mappings.update_one({"id": mapping_id}, {"$pull": {"likes": user["id"]}})
+        return {"liked": False, "count": len(likes) - 1}
+    else:
+        await db.mappings.update_one({"id": mapping_id}, {"$push": {"likes": user["id"]}})
+        return {"liked": True, "count": len(likes) + 1}
+
+# ===================== BADGES =====================
+
+BADGE_DEFINITIONS = {
+    "Nouveau": {"icon": "UserPlus", "desc": "Membre de FiveSurface", "color": "#888"},
+    "Premium": {"icon": "Crown", "desc": "Membre Premium", "color": "#B7A486"},
+    "Admin": {"icon": "Shield", "desc": "Administrateur", "color": "#ff4444"},
+    "Premier Mapping": {"icon": "MapPin", "desc": "A cree son premier mapping", "color": "#00bfff"},
+    "Mappeur Actif": {"icon": "MapTrifold", "desc": "5+ mappings crees", "color": "#88ff88"},
+    "Mappeur Expert": {"icon": "Trophy", "desc": "20+ mappings crees", "color": "#ffd700"},
+    "Veteran": {"icon": "Clock", "desc": "Membre depuis 30+ jours", "color": "#aa88ff"},
+    "Legende": {"icon": "Star", "desc": "Membre legendaire", "color": "#ff1493"},
+    "Contributeur": {"icon": "ChatCircle", "desc": "10+ posts sur le forum", "color": "#ffaa00"},
+    "Createur": {"icon": "Palette", "desc": "A uploade 10+ textures", "color": "#00ff88"},
+}
+
+@api_router.get("/badges")
+async def get_all_badges():
+    return BADGE_DEFINITIONS
+
+@api_router.get("/users/{user_id}/badges")
+async def get_user_badges(user_id: str):
+    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"_id": 0, "badges": 1, "name": 1})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    user_badges = user.get("badges", [])
+    result = []
+    for badge_name in user_badges:
+        if badge_name in BADGE_DEFINITIONS:
+            result.append({"name": badge_name, **BADGE_DEFINITIONS[badge_name]})
+        else:
+            result.append({"name": badge_name, "icon": "Medal", "desc": badge_name, "color": "#B7A486"})
+    return result
+
+@api_router.get("/mappings/clusters")
+async def get_mapping_clusters():
+    """Get mappings grouped by approximate location for clustering"""
+    cursor = db.mappings.find({}).sort("created_at", -1)
+    mappings = []
+    async for doc in cursor:
+        m = serialize_doc(doc)
+        creator = await db.users.find_one({"_id": ObjectId(m["user_id"])}, {"_id": 0, "name": 1, "is_premium": 1})
+        m["creator"] = creator or {"name": "Unknown"}
+        mappings.append(m)
+    
+    # Group by proximity (5 unit radius)
+    clusters = []
+    used = set()
+    for i, m in enumerate(mappings):
+        if i in used:
+            continue
+        cluster = [m]
+        used.add(i)
+        for j, m2 in enumerate(mappings):
+            if j in used:
+                continue
+            dx = m["map_x"] - m2["map_x"]
+            dz = m["map_z"] - m2["map_z"]
+            if (dx*dx + dz*dz) < 25:  # 5 unit radius
+                cluster.append(m2)
+                used.add(j)
+        
+        avg_x = sum(c["map_x"] for c in cluster) / len(cluster)
+        avg_z = sum(c["map_z"] for c in cluster) / len(cluster)
+        clusters.append({
+            "x": avg_x,
+            "z": avg_z,
+            "count": len(cluster),
+            "mappings": cluster
+        })
+    
+    return clusters
+
 # ===================== STARTUP =====================
 
 @app.on_event("startup")
@@ -1516,6 +1692,8 @@ async def startup():
     await db.forum_posts.create_index("category")
     await db.notifications.create_index("user_id")
     await db.login_attempts.create_index("identifier")
+    await db.mappings.create_index("user_id")
+    await db.mappings.create_index([("map_x", 1), ("map_z", 1)])
     
     # Seed admin - credentials from env
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@fivesurface.com")
