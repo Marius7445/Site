@@ -1,0 +1,149 @@
+{
+  "project_info": {
+    "name": "FiveSurface",
+    "domain": "Gaming Asset Management SaaS for GTA V / FiveM",
+    "theme": "DARK",
+    "archetype": "5 (Jewel & Luxury) with a high-performance gaming twist",
+    "vibe": "Apple-like, premium, sleek, high-performance, mysterious but highly functional"
+  },
+  "typography": {
+    "headings": {
+      "family": "Outfit",
+      "weights": ["300", "400", "700"],
+      "spacing": "tracking-tighter",
+      "css_vars": "--font-heading"
+    },
+    "body": {
+      "family": "Manrope",
+      "weights": ["400", "500", "600"],
+      "spacing": "tracking-normal",
+      "css_vars": "--font-sans"
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "weights": ["400"],
+      "css_vars": "--font-mono"
+    },
+    "rules": [
+      "Headings must use Outfit with tight letter spacing (tracking-tight or tracking-tighter).",
+      "Never center text by default, use left alignment unless visually required for symmetry.",
+      "Max hero text size is text-6xl (fluid scaling).",
+      "Ensure hierarchy jump between headings and subheadings doesn't exceed 2 Tailwind steps."
+    ]
+  },
+  "colors": {
+    "background": "#050A11",
+    "primary": "#B7A486",
+    "text": "#FFE9C5",
+    "muted": "rgba(183, 164, 134, 0.4)",
+    "glass_surface": "rgba(5, 10, 17, 0.6)",
+    "glass_border": "rgba(183, 164, 134, 0.15)",
+    "glow": "rgba(183, 164, 134, 0.2)",
+    "tailwind_config": {
+      "background": "#050A11",
+      "foreground": "#FFE9C5",
+      "card": "rgba(5, 10, 17, 0.4)",
+      "card-foreground": "#FFE9C5",
+      "popover": "rgba(5, 10, 17, 0.8)",
+      "popover-foreground": "#FFE9C5",
+      "primary": "#B7A486",
+      "primary-foreground": "#050A11",
+      "secondary": "rgba(183, 164, 134, 0.1)",
+      "secondary-foreground": "#B7A486",
+      "muted": "rgba(183, 164, 134, 0.05)",
+      "muted-foreground": "rgba(255, 233, 197, 0.6)",
+      "accent": "#B7A486",
+      "accent-foreground": "#050A11",
+      "border": "rgba(183, 164, 134, 0.15)",
+      "input": "rgba(183, 164, 134, 0.2)",
+      "ring": "#B7A486"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": {
+      "class": "backdrop-blur-xl bg-[#050A11]/60 border border-[#B7A486]/15",
+      "usage": "Headers, floating navigation, modals, and primary feature cards."
+    },
+    "shadows_and_glows": {
+      "hover_glow": "hover:shadow-[0_0_20px_rgba(183,164,134,0.3)] hover:border-[#B7A486]/40",
+      "active_glow": "shadow-[0_0_15px_rgba(183,164,134,0.15)]",
+      "soft_shadow": "shadow-lg shadow-black/50"
+    },
+    "borders": {
+      "radius": "rounded-2xl for primary cards, rounded-full for pills/buttons",
+      "style": "1px inner stroke using border-[#B7A486]/15 for separation"
+    }
+  },
+  "motion": {
+    "duration": "0.3s (fluid transitions between 0.2s-0.4s)",
+    "easing": "ease-out",
+    "patterns": {
+      "hover": "scale-[1.02] transition-transform duration-300",
+      "fade_in": "opacity-0 animate-in fade-in duration-500",
+      "micro_interaction": "active:scale-95 transition-all",
+      "drag_and_drop": "animate-pulse border-dashed border-[#B7A486] bg-[#B7A486]/10"
+    },
+    "loaders": {
+      "style": "skeleton loaders matching glassmorphism surface with shimmer effect"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#B7A486] text-[#050A11] hover:bg-[#c2b297] font-semibold tracking-wide rounded-full px-6 py-2 transition-all hover:shadow-[0_0_20px_rgba(183,164,134,0.4)]",
+      "secondary": "bg-transparent border border-[#B7A486]/30 text-[#FFE9C5] hover:bg-[#B7A486]/10 hover:border-[#B7A486]/60 rounded-full px-6 py-2 transition-all backdrop-blur-md",
+      "glass": "backdrop-blur-md bg-white/5 border border-white/10 text-[#FFE9C5] hover:bg-white/10 transition-all rounded-xl"
+    },
+    "cards": {
+      "base": "backdrop-blur-xl bg-[#050A11]/40 border border-[#B7A486]/15 rounded-2xl p-6 transition-all hover:border-[#B7A486]/40 hover:shadow-[0_8px_32px_rgba(0,0,0,0.5)] relative overflow-hidden group"
+    },
+    "inputs": {
+      "base": "bg-[#050A11]/80 border border-[#B7A486]/20 rounded-xl px-4 py-3 text-[#FFE9C5] focus:border-[#B7A486] focus:ring-1 focus:ring-[#B7A486] transition-all outline-none"
+    },
+    "navigation": {
+      "style": "Sticky glassmorphism header: fixed top-0 w-full z-50 backdrop-blur-xl bg-[#050A11]/70 border-b border-[#B7A486]/10 transition-all duration-300"
+    },
+    "three_js_preview": {
+      "library": "@react-three/fiber, @react-three/drei",
+      "style": "Canvas must be wrapped in a rounded-2xl container with overflow-hidden and a subtle inner shadow. Set background to transparent to inherit the dark canvas tone. Use <Environment preset='city' /> for realistic PBR lighting."
+    }
+  },
+  "grids_and_layouts": {
+    "spacing": "Generous. Use p-8 or p-12 for major containers. Use gap-6 or gap-8 for bento grids.",
+    "bento_grid": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4. Wide gaps (gap-6) for marketing, tighter (gap-4) for dashboard. Use col-span-2 or row-span-2 to create asymmetry.",
+    "alignment": "Mobile-first responsive. Use optical alignment."
+  },
+  "accessibility": {
+    "contrast": "Ensure text contrast meets AA guidelines. Use subtle text-shadow if placed over busy textures.",
+    "interactive": "All interactive elements must have focus states using focus-visible:ring-2 focus-visible:ring-[#B7A486].",
+    "testing": "All interactive and key informational elements MUST include a data-testid attribute (e.g., data-testid='upload-texture-button')."
+  },
+  "media_urls": {
+    "hero_background": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/bd597381-d6f1-4243-bc70-8b727df166c6/images/d4b4e022665ab6435051321629830958ccbdb6bc3c8c065cd788205c1ba933a7.png",
+      "description": "Dark premium 3D geometric shapes with gold accents, deep space vibe",
+      "category": "hero"
+    },
+    "texture_demo": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/bd597381-d6f1-4243-bc70-8b727df166c6/images/8ad671baff9019b1e8c2bd974d0672c9b30def8ce4fc1b232fc470203a8a6ab5.png",
+      "description": "Abstract seamless rough stone to gold texture demo",
+      "category": "feature_showcase"
+    },
+    "3d_abstract": {
+      "url": "https://images.unsplash.com/photo-1637869317879-8edf70c68e41?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHw0fHwzZCUyMG1vZGVsaW5nJTIwc2NyZWVufGVufDB8fHx8MTc3NTc2MDQ4Nnww&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract purple bubbles, can be used for 3D PBR/Normal map visualization placeholder",
+      "category": "abstract_background"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Install and use @phosphor-icons/react for premium iconography.",
+    "Install framer-motion for fluid animations and micro-interactions.",
+    "Install three, @react-three/fiber and @react-three/drei for the 3D texture previewer.",
+    "Use raw HTML/Tailwind for marketing/landing pages to ensure creative layout freedom and bento grid layouts.",
+    "Use Shadcn UI for the dashboard and texture editor, but heavily customize borders and backgrounds to match the #050A11 and #B7A486 glassmorphism style.",
+    "Do NOT use pure #000000. Always use the specified #050A11 background.",
+    "All buttons, inputs, links, forms, tabs, and distinct interactive features MUST have the `data-testid` attribute (kebab-case, role-based).",
+    "Do NOT use placehold.it or dummy images. Use the provided media URLs.",
+    "Implement Apple-like animations: fade-in on mount, scale hover on interactive elements, and skeleton loaders for async content.",
+    "Implement counter animations for the stats section on the home page using framer-motion or a dedicated package."
+  ]
+}
