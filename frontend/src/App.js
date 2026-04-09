@@ -12,6 +12,7 @@ import ConverterPage from './pages/ConverterPage';
 import { ForumCategoriesPage, ForumCategoryPage, ForumPostPage, NewPostPage } from './pages/ForumPages';
 import { ProfilePage, UserProfilePage, RankingPage, NotificationsPage } from './pages/ProfilePages';
 import AdminPage from './pages/AdminPage';
+import LosSantosMapPage from './pages/LosSantosMapPage';
 import { Toaster } from 'sonner';
 import { AnimatePresence, motion } from 'framer-motion';
 import './App.css';
@@ -87,6 +88,9 @@ function AppRouter() {
         <Route path="/user/:userId" element={<PageWrapper><UserProfilePage /></PageWrapper>} />
         <Route path="/notifications" element={<PageWrapper><NotificationsPage /></PageWrapper>} />
         
+        {/* Map Route */}
+        <Route path="/map" element={<LosSantosMapPage />} />
+
         {/* Admin Routes */}
         <Route path="/admin" element={<PageWrapper><AdminPage /></PageWrapper>} />
         

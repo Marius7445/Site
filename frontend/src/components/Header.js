@@ -14,7 +14,8 @@ import {
   List,
   X,
   FileArrowDown,
-  Trophy
+  Trophy,
+  MapTrifold
 } from '@phosphor-icons/react';
 import {
   DropdownMenu,
@@ -54,6 +55,7 @@ const Header = () => {
     { path: '/', label: 'Accueil', icon: House },
     { path: '/explore', label: 'Explorer', icon: Compass },
     { path: '/converter', label: 'Convertisseur', icon: FileArrowDown },
+    { path: '/map', label: 'Los Santos', icon: MapTrifold },
     { path: '/forum', label: 'Forum', icon: ChatCircle },
     { path: '/ranking', label: 'Classement', icon: Trophy },
   ];

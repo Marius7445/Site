@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
-// Create axios instance with credentials
+// Create axios instance with interceptors
 const api = axios.create({
   baseURL: API_URL,
   withCredentials: true,
@@ -12,14 +12,28 @@ const api = axios.create({
   }
 });
 
-// Add token to requests if available
+// Add token to requests
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token');
+  const token = localStorage.getItem('fivesurface_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
+}, (error) => {
+  return Promise.reject(error);
 });
+
+// Handle 401 errors
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token expired or invalid
+      localStorage.removeItem('fivesurface_token');
+    }
+    return Promise.reject(error);
+  }
+);
 
 const AuthContext = createContext(null);
 
@@ -32,11 +46,16 @@ export const useAuth = () => {
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    // Try to get cached user from sessionStorage for instant hydration
+    const cachedUser = sessionStorage.getItem('fivesurface_user');
+    return cachedUser ? JSON.parse(cachedUser) : null;
+  });
   const [loading, setLoading] = useState(true);
+  const hasChecked = useRef(false);
 
   const checkAuth = useCallback(async () => {
-    // Skip if on OAuth callback
+    // Skip if already checked this session or on OAuth callback
     if (window.location.hash?.includes('session_id=') || 
         window.location.pathname === '/auth/callback' ||
         window.location.search?.includes('code=')) {
@@ -44,38 +63,64 @@ export const AuthProvider = ({ children }) => {
       return;
     }
 
+    const token = localStorage.getItem('fivesurface_token');
+    if (!token) {
+      setUser(null);
+      sessionStorage.removeItem('fivesurface_user');
+      setLoading(false);
+      return;
+    }
+
     try {
       const response = await api.get('/api/auth/me');
       setUser(response.data);
+      sessionStorage.setItem('fivesurface_user', JSON.stringify(response.data));
     } catch (error) {
-      localStorage.removeItem('access_token');
-      setUser(false);
+      console.error('Auth check failed:', error);
+      localStorage.removeItem('fivesurface_token');
+      sessionStorage.removeItem('fivesurface_user');
+      setUser(null);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    checkAuth();
+    // Only check once per mount
+    if (!hasChecked.current) {
+      hasChecked.current = true;
+      checkAuth();
+    }
   }, [checkAuth]);
 
   const login = async (email, password) => {
     const response = await api.post('/api/auth/login', { email, password });
-    // Store token from response if provided (fallback for cookie issues)
-    if (response.data.access_token) {
-      localStorage.setItem('access_token', response.data.access_token);
+    const userData = response.data;
+    
+    // Store token
+    if (userData.access_token) {
+      localStorage.setItem('fivesurface_token', userData.access_token);
     }
-    setUser(response.data);
-    return response.data;
+    
+    // Store user data
+    setUser(userData);
+    sessionStorage.setItem('fivesurface_user', JSON.stringify(userData));
+    
+    return userData;
   };
 
   const register = async (email, password, name) => {
     const response = await api.post('/api/auth/register', { email, password, name });
-    if (response.data.access_token) {
-      localStorage.setItem('access_token', response.data.access_token);
+    const userData = response.data;
+    
+    if (userData.access_token) {
+      localStorage.setItem('fivesurface_token', userData.access_token);
     }
-    setUser(response.data);
-    return response.data;
+    
+    setUser(userData);
+    sessionStorage.setItem('fivesurface_user', JSON.stringify(userData));
+    
+    return userData;
   };
 
   const logout = async () => {
@@ -84,8 +129,10 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {
       console.error('Logout error:', e);
     }
-    localStorage.removeItem('access_token');
-    setUser(false);
+    
+    localStorage.removeItem('fivesurface_token');
+    sessionStorage.removeItem('fivesurface_user');
+    setUser(null);
   };
 
   const loginWithDiscord = async () => {
@@ -113,21 +160,34 @@ export const AuthProvider = ({ children }) => {
 
   const processGoogleSession = async (sessionId) => {
     const response = await api.post('/api/auth/google/session', { session_id: sessionId });
-    if (response.data.access_token) {
-      localStorage.setItem('access_token', response.data.access_token);
+    const userData = response.data;
+    
+    if (userData.access_token) {
+      localStorage.setItem('fivesurface_token', userData.access_token);
     }
-    setUser(response.data);
-    return response.data;
+    
+    setUser(userData);
+    sessionStorage.setItem('fivesurface_user', JSON.stringify(userData));
+    
+    return userData;
   };
 
   const refreshUser = async () => {
     try {
       const response = await api.get('/api/auth/me');
       setUser(response.data);
+      sessionStorage.setItem('fivesurface_user', JSON.stringify(response.data));
     } catch (error) {
-      setUser(false);
+      localStorage.removeItem('fivesurface_token');
+      sessionStorage.removeItem('fivesurface_user');
+      setUser(null);
     }
   };
+
+  // Derived state
+  const isAuthenticated = !!user && user !== null;
+  const isAdmin = user?.role === 'admin';
+  const isPremium = user?.is_premium === true;
 
   const value = {
     user,
@@ -140,9 +200,9 @@ export const AuthProvider = ({ children }) => {
     loginWithGitHub,
     processGoogleSession,
     refreshUser,
-    isAuthenticated: !!user && user !== false,
-    isAdmin: user?.role === 'admin',
-    isPremium: user?.is_premium
+    isAuthenticated,
+    isAdmin,
+    isPremium
   };
 
   return (
