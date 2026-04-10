@@ -28,6 +28,7 @@ from scipy import ndimage
 import base64
 import zipfile
 import shutil
+import struct
 
 # Configure logging
 logging.basicConfig(
@@ -1012,24 +1013,21 @@ def generate_normal_map(img: Image.Image, strength: float = 3.0) -> Image.Image:
     normal = np.stack([nx, ny, nz], axis=-1)
     return _array_to_img(normal)
 
-def generate_specular_map(img: Image.Image) -> Image.Image:
+def generate_specular_map(img: Image.Image, intensity: float = 8.0) -> Image.Image:
     """Specular map: bright = reflective, dark = matte."""
     rgb = _img_to_array(img.convert('RGB'))
     luminance = 0.299 * rgb[:,:,0] + 0.587 * rgb[:,:,1] + 0.114 * rgb[:,:,2]
-    # Compute local variance as a proxy for surface smoothness
     local_mean = ndimage.uniform_filter(luminance, size=5)
     local_var = ndimage.uniform_filter((luminance - local_mean)**2, size=5)
-    local_var = np.maximum(local_var, 0)  # prevent negative from float precision
+    local_var = np.maximum(local_var, 0)
     smoothness = 1.0 - np.clip(np.sqrt(local_var) * 8, 0, 1)
-    # Combine luminance and smoothness
     spec = luminance * 0.6 + smoothness * 0.4
     spec = np.nan_to_num(spec, nan=0.5)
-    # Contrast boost
-    spec = np.power(np.clip(spec, 0, 1), 0.6)
+    gamma = max(0.2, 1.0 - (intensity - 1.0) * 0.08)
+    spec = np.power(np.clip(spec, 0, 1), gamma)
     spec_range = spec.max() - spec.min()
     if spec_range > 1e-8:
         spec = (spec - spec.min()) / spec_range
-    # Sharpen
     spec_img = Image.fromarray(np.clip(spec * 255, 0, 255).astype(np.uint8), mode='L')
     spec_img = spec_img.filter(ImageFilter.SHARPEN)
     return spec_img
@@ -1059,26 +1057,23 @@ def generate_roughness_map(img: Image.Image) -> Image.Image:
     roughness = 0.3 + roughness * 0.5
     return Image.fromarray(np.clip(roughness * 255, 0, 255).astype(np.uint8), mode='L')
 
-def generate_ao_map(img: Image.Image) -> Image.Image:
+def generate_ao_map(img: Image.Image, radius: float = 3.0) -> Image.Image:
     """Ambient Occlusion: multi-scale crevice darkening."""
     gray = np.array(img.convert('L'), dtype=np.float64) / 255.0
-    # Multi-scale AO
-    scales = [2, 4, 8, 16]
+    scale_factor = radius / 3.0
+    scales = [max(1, int(s * scale_factor)) for s in [2, 4, 8, 16]]
     ao = np.ones_like(gray)
     for sigma in scales:
         blurred = ndimage.gaussian_filter(gray, sigma=sigma)
-        # Crevices are where fine detail is darker than surrounding area
         diff = gray - blurred
         crevice = np.clip(-diff * 2, 0, 1)
         ao *= (1.0 - crevice * 0.3)
-    # Normalize and enhance contrast
     ao = np.clip(ao, 0, 1)
     ao = np.power(ao, 0.6)
-    # AO is generally bright (1.0) with dark crevices
     ao = 0.3 + ao * 0.7
     return Image.fromarray((ao * 255).astype(np.uint8), mode='L')
 
-def generate_metallic_map(img: Image.Image) -> Image.Image:
+def generate_metallic_map(img: Image.Image, bias: float = 3.0) -> Image.Image:
     """Metallic map: mostly BLACK. Only truly metallic-looking areas are bright."""
     rgb = _img_to_array(img.convert('RGB'))
     r, g, b = rgb[:,:,0], rgb[:,:,1], rgb[:,:,2]
@@ -1086,15 +1081,13 @@ def generate_metallic_map(img: Image.Image) -> Image.Image:
     min_c = np.minimum(np.minimum(r, g), b)
     saturation = (max_c - min_c) / (max_c + 1e-8)
     luminance = 0.299 * r + 0.587 * g + 0.114 * b
-    # Metallic detection: low saturation + high reflectance
-    # Most surfaces are NOT metal — this should be mostly black
     metal_score = (1.0 - saturation) * luminance
-    # Very aggressive thresholding — only truly metallic areas
-    threshold = 0.6
-    metallic = np.where(metal_score > threshold, 
-                        (metal_score - threshold) / (1.0 - threshold), 
+    # Bias adjusts threshold: higher bias = more metal detected
+    threshold = max(0.2, 0.8 - (bias - 1.0) * 0.06)
+    metallic = np.where(metal_score > threshold,
+                        (metal_score - threshold) / (1.0 - threshold),
                         0)
-    metallic = np.power(metallic, 2.0)  # Even more aggressive
+    metallic = np.power(metallic, max(0.5, 3.0 - bias * 0.25))
     metallic = np.clip(metallic, 0, 1)
     return Image.fromarray((metallic * 255).astype(np.uint8), mode='L')
 
@@ -1134,12 +1127,47 @@ PBR_SUFFIXES = {
     'ao': '_ao', 'metallic': '_m', 'emissive': '_e', 'height': '_h',
 }
 
+def save_as_dds(img: Image.Image, path: str):
+    """Save image as uncompressed DDS (A8R8G8B8) for FiveM compatibility."""
+    if img.mode == 'L':
+        img = img.convert('RGBA')
+    elif img.mode == 'RGB':
+        img = img.convert('RGBA')
+    w, h = img.size
+    pixels = img.tobytes()
+    # DDS Header
+    header = bytearray(128)
+    struct.pack_into('<I', header, 0, 0x20534444)  # 'DDS '
+    struct.pack_into('<I', header, 4, 124)  # header size
+    struct.pack_into('<I', header, 8, 0x1 | 0x2 | 0x4 | 0x1000)  # flags: CAPS|HEIGHT|WIDTH|PIXELFORMAT
+    struct.pack_into('<I', header, 12, h)
+    struct.pack_into('<I', header, 16, w)
+    struct.pack_into('<I', header, 20, w * 4)  # pitch
+    struct.pack_into('<I', header, 76, 32)  # pixel format size
+    struct.pack_into('<I', header, 80, 0x41)  # DDPF_ALPHAPIXELS | DDPF_RGB
+    struct.pack_into('<I', header, 88, 32)  # bits per pixel
+    struct.pack_into('<I', header, 92, 0x00FF0000)  # R mask
+    struct.pack_into('<I', header, 96, 0x0000FF00)  # G mask
+    struct.pack_into('<I', header, 100, 0x000000FF)  # B mask
+    struct.pack_into('<I', header, 104, 0xFF000000)  # A mask
+    struct.pack_into('<I', header, 108, 0x1000)  # caps: TEXTURE
+    # Convert RGBA to BGRA for DDS
+    rgba = np.frombuffer(pixels, dtype=np.uint8).reshape(-1, 4)
+    bgra = rgba[:, [2, 1, 0, 3]].tobytes()
+    with open(path, 'wb') as f:
+        f.write(bytes(header))
+        f.write(bgra)
+
 @api_router.post("/converter/generate-pbr")
 async def generate_pbr_maps(
     file: UploadFile = File(...),
     maps: str = Form("diffuse,normal"),
     resolution: str = Form("1024"),
     output_format: str = Form("PNG"),
+    bump_strength: str = Form("6"),
+    spec_intensity: str = Form("8"),
+    ao_radius: str = Form("3"),
+    metallic_bias: str = Form("3"),
     request: Request = None
 ):
     """Generate real PBR maps from uploaded texture."""
@@ -1196,23 +1224,42 @@ async def generate_pbr_maps(
         output_dir = f"/tmp/{batch_id}"
         os.makedirs(output_dir, exist_ok=True)
 
+        # Parse parameters
+        p_bump = max(1, min(10, int(bump_strength)))
+        p_spec = max(1, min(10, int(spec_intensity)))
+        p_ao = max(1, min(10, int(ao_radius)))
+        p_metal = max(1, min(10, int(metallic_bias)))
+
         results = []
         base_name = file.filename.rsplit('.', 1)[0] if '.' in file.filename else file.filename
+        is_dds = output_format.upper() == "DDS"
+        file_ext = "dds" if is_dds else "png"
 
         for map_type in selected_maps:
-            generator = PBR_GENERATORS[map_type]
-            generated = generator(src_img)
+            # Apply parameters per map type
+            if map_type == 'normal':
+                generated = generate_normal_map(src_img, strength=p_bump * 0.6)
+            elif map_type == 'specular':
+                generated = generate_specular_map(src_img, intensity=float(p_spec))
+            elif map_type == 'ao':
+                generated = generate_ao_map(src_img, radius=float(p_ao))
+            elif map_type == 'metallic':
+                generated = generate_metallic_map(src_img, bias=float(p_metal))
+            else:
+                generator = PBR_GENERATORS[map_type]
+                generated = generator(src_img)
 
-            # Resize to target resolution if needed
             if generated.size != (res, res):
                 generated = generated.resize((res, res), Image.Resampling.LANCZOS)
 
-            # Save file
             suffix = PBR_SUFFIXES[map_type]
-            ext = "png"  # Always save as PNG internally
-            out_filename = f"{base_name}{suffix}.{ext}"
+            out_filename = f"{base_name}{suffix}.{file_ext}"
             out_path = os.path.join(output_dir, out_filename)
-            generated.save(out_path, format='PNG')
+
+            if is_dds:
+                save_as_dds(generated, out_path)
+            else:
+                generated.save(out_path, format='PNG')
 
             # Generate base64 preview (small thumbnail)
             preview_img = generated.resize((256, 256), Image.Resampling.LANCZOS)

@@ -31,7 +31,7 @@ function Dropdown({ trigger, children, align = 'right' }) {
       <div onClick={() => setOpen(!open)}>{trigger}</div>
       {open && (
         <div 
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-2 w-56 py-2 bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-xl z-50 animate-fade-up`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-2 w-52 py-1 bg-[#111] border border-white/10 rounded-xl shadow-2xl z-50 animate-fade-up`}
           onClick={() => setOpen(false)}
         >
           {children}
@@ -210,15 +210,15 @@ export default function ForumPage() {
     <div className="min-h-screen" data-testid="forum-page">
       <div className="max-w-2xl mx-auto">
         {/* Search Bar */}
-        <div className="sticky top-16 z-20 p-4 bg-black/80 backdrop-blur-xl border-b border-white/5">
+        <div className="sticky top-16 z-20 p-4 bg-[#050505]/90 backdrop-blur-xl border-b border-white/[0.08]">
           <div className="relative">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A1A1AA]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher dans le forum..."
-              className="w-full pl-11 pr-4 py-3 bg-white/5 border-0 rounded-2xl"
+              className="w-full pl-11 pr-4 py-2.5 bg-white/5 border border-white/[0.08] rounded-lg text-sm"
               data-testid="forum-search"
             />
           </div>
@@ -226,28 +226,28 @@ export default function ForumPage() {
 
         {/* Compose Box */}
         {isAuthenticated && (
-          <div className="p-4 border-b border-white/5">
+          <div className="p-4 border-b border-white/[0.08]">
             <div className="flex gap-3">
-              <Avatar src={user?.avatar} name={user?.name} size={44} />
+              <Avatar src={user?.avatar} name={user?.name} size={40} />
               <div className="flex-1">
                 <textarea
                   value={newPostContent}
                   onChange={(e) => setNewPostContent(e.target.value)}
                   placeholder="Quoi de neuf ?"
-                  className="w-full bg-transparent border-none resize-none text-lg placeholder:text-gray-500 focus:ring-0 min-h-[80px]"
+                  className="w-full bg-transparent border-none resize-none text-base placeholder:text-[#A1A1AA]/50 focus:ring-0 min-h-[70px] p-0"
                   data-testid="post-compose"
                 />
-                <div className="flex items-center justify-between pt-3 border-t border-white/5">
-                  <button className="p-2 hover:bg-white/5 rounded-full transition-colors text-[#D4AF37]">
-                    <Image size={20} />
+                <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
+                  <button className="p-2 hover:bg-white/5 rounded-lg transition-colors text-[#10b981]">
+                    <Image size={18} />
                   </button>
                   <button
                     onClick={handleCreatePost}
                     disabled={!newPostContent.trim() || posting}
-                    className="btn-gold px-5"
+                    className="px-5 py-2 rounded-lg font-medium text-sm bg-[#10b981] text-black hover:bg-[#0ea472] disabled:opacity-40 transition-all flex items-center gap-2"
                     data-testid="post-submit"
                   >
-                    {posting ? <Loader2 size={16} className="animate-spin" /> : 'Publier'}
+                    {posting ? <Loader2 size={14} className="animate-spin" /> : 'Publier'}
                   </button>
                 </div>
               </div>
@@ -256,19 +256,19 @@ export default function ForumPage() {
         )}
 
         {/* Tabs */}
-        <div className="flex border-b border-white/5">
+        <div className="flex border-b border-white/[0.08]">
           {['pour-toi', 'suivis', 'top'].map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-4 text-center font-medium transition-colors relative ${
-                activeTab === tab ? 'text-white' : 'text-gray-500 hover:text-gray-300'
+              className={`flex-1 py-3.5 text-center text-sm font-medium transition-colors relative ${
+                activeTab === tab ? 'text-white' : 'text-[#A1A1AA] hover:text-white'
               }`}
               data-testid={`tab-${tab}`}
             >
               {tab === 'pour-toi' ? 'Pour toi' : tab === 'suivis' ? 'Suivis' : 'Top'}
               {activeTab === tab && (
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-[#D4AF37] rounded-full" />
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-0.5 bg-[#10b981] rounded-full" />
               )}
             </button>
           ))}
@@ -360,32 +360,32 @@ function PostCard({
 
   return (
     <article 
-      className="p-4 hover:bg-white/[0.02] transition-colors"
+      className="p-4 hover:bg-white/[0.02] transition-colors border-b border-white/[0.05] last:border-0"
       data-testid={`post-${post.id}`}
     >
       <div className="flex gap-3">
-        <Avatar src={post.author_avatar} name={post.author_name} size={44} />
+        <Avatar src={post.author_avatar} name={post.author_name} size={40} />
         
         <div className="flex-1 min-w-0">
           {/* Header */}
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold">{post.author_name}</span>
-              {post.author_verified && <BadgeCheck size={16} className="text-blue-400" />}
-              {post.author_premium && <Crown size={16} className="text-[#D4AF37]" />}
-              <span className="text-gray-500 text-sm">·</span>
-              <span className="text-gray-500 text-sm">{formatTime(post.created_at)}</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-semibold text-sm">{post.author_name}</span>
+              {post.author_verified && <BadgeCheck size={14} className="text-blue-400" />}
+              {post.author_premium && <Crown size={14} className="text-[#D4AF37]" />}
+              <span className="text-[#A1A1AA]/50">·</span>
+              <span className="text-[#A1A1AA] text-xs">{formatTime(post.created_at)}</span>
               {post.pinned && (
-                <span className="flex items-center gap-1 text-[#D4AF37] text-xs">
-                  <Pin size={12} />
+                <span className="flex items-center gap-1 text-[#D4AF37] text-xs ml-1">
+                  <Pin size={11} />
                 </span>
               )}
             </div>
             
             <Dropdown
               trigger={
-                <button className="p-2 hover:bg-white/5 rounded-full transition-colors text-gray-500">
-                  <MoreHorizontal size={18} />
+                <button className="p-1.5 hover:bg-white/5 rounded-lg transition-colors text-[#A1A1AA]">
+                  <MoreHorizontal size={16} />
                 </button>
               }
             >
@@ -403,16 +403,9 @@ function PostCard({
             </Dropdown>
           </div>
 
-          {/* Badges */}
-          {post.author_badges?.length > 0 && (
-            <div className="mt-1 mb-2">
-              <BadgeList badges={post.author_badges} max={3} />
-            </div>
-          )}
-
           {/* Content */}
           <p 
-            className="whitespace-pre-wrap cursor-pointer"
+            className="text-sm whitespace-pre-wrap cursor-pointer mt-1 leading-relaxed"
             onClick={onSelect}
           >
             {post.content}
@@ -423,70 +416,57 @@ function PostCard({
             <img 
               src={post.image} 
               alt="" 
-              className="mt-3 rounded-2xl max-h-96 object-cover w-full"
+              className="mt-3 rounded-xl max-h-80 object-cover w-full"
             />
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-between mt-3 -ml-2 max-w-md">
+          <div className="flex items-center gap-1 mt-2.5 -ml-2">
             <button 
-              className="flex items-center gap-1.5 text-gray-500 hover:text-blue-400 transition-colors p-2 rounded-full hover:bg-blue-400/10 group"
+              className="flex items-center gap-1.5 text-[#A1A1AA] hover:text-blue-400 transition-colors py-1.5 px-2.5 rounded-lg hover:bg-blue-400/10 text-xs"
               onClick={onSelect}
             >
-              <MessageCircle size={18} />
-              <span className="text-sm group-hover:text-blue-400">{post.replies_count || 0}</span>
+              <MessageCircle size={15} />
+              <span>{post.replies_count || 0}</span>
             </button>
             
             <button 
-              className={`flex items-center gap-1.5 transition-colors p-2 rounded-full group ${
+              className={`flex items-center gap-1.5 transition-colors py-1.5 px-2.5 rounded-lg text-xs ${
                 isReposted 
-                  ? 'text-green-400' 
-                  : 'text-gray-500 hover:text-green-400 hover:bg-green-400/10'
+                  ? 'text-[#10b981] bg-[#10b981]/10' 
+                  : 'text-[#A1A1AA] hover:text-[#10b981] hover:bg-[#10b981]/10'
               }`}
               onClick={onRepost}
               data-testid={`repost-${post.id}`}
             >
-              <Repeat2 size={18} />
-              <span className="text-sm">{post.reposts || 0}</span>
+              <Repeat2 size={15} />
+              <span>{post.reposts || 0}</span>
             </button>
             
             <button 
-              className={`flex items-center gap-1.5 transition-colors p-2 rounded-full group ${
+              className={`flex items-center gap-1.5 transition-colors py-1.5 px-2.5 rounded-lg text-xs ${
                 isLiked 
-                  ? 'text-red-400' 
-                  : 'text-gray-500 hover:text-red-400 hover:bg-red-400/10'
+                  ? 'text-red-400 bg-red-400/10' 
+                  : 'text-[#A1A1AA] hover:text-red-400 hover:bg-red-400/10'
               }`}
               onClick={onLike}
               data-testid={`like-${post.id}`}
             >
-              <Heart size={18} fill={isLiked ? 'currentColor' : 'none'} />
-              <span className="text-sm">{post.likes || 0}</span>
+              <Heart size={15} fill={isLiked ? 'currentColor' : 'none'} />
+              <span>{post.likes || 0}</span>
             </button>
             
             <button 
-              className={`flex items-center gap-1.5 transition-colors p-2 rounded-full ${
+              className={`flex items-center gap-1.5 transition-colors py-1.5 px-2.5 rounded-lg text-xs ${
                 isBookmarked 
-                  ? 'text-[#D4AF37]' 
-                  : 'text-gray-500 hover:text-[#D4AF37] hover:bg-[#D4AF37]/10'
+                  ? 'text-[#D4AF37] bg-[#D4AF37]/10' 
+                  : 'text-[#A1A1AA] hover:text-[#D4AF37] hover:bg-[#D4AF37]/10'
               }`}
               onClick={onBookmark}
               data-testid={`bookmark-${post.id}`}
             >
-              <Bookmark size={18} fill={isBookmarked ? 'currentColor' : 'none'} />
+              <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
             </button>
-
-            <Dropdown
-              trigger={
-                <button className="p-2 text-gray-500 hover:text-[#D4AF37] hover:bg-[#D4AF37]/10 rounded-full transition-colors">
-                  <Share2 size={18} />
-                </button>
-              }
-              align="left"
-            >
-              <DropdownItem icon={Link2} onClick={onCopyLink}>
-                Copier le lien
-              </DropdownItem>
-            </Dropdown>
           </div>
         </div>
       </div>
