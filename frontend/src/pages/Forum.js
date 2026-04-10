@@ -159,20 +159,24 @@ export default function ForumPage() {
   };
 
   const handleRepost = async (postId) => {
-    if (repostedPosts.has(postId)) {
-      setRepostedPosts(prev => {
-        const next = new Set(prev);
-        next.delete(postId);
-        return next;
-      });
-      setPosts(prev => prev.map(p => 
-        p.id === postId ? { ...p, reposts: Math.max(0, p.reposts - 1) } : p
+    if (!isAuthenticated) return;
+    
+    try {
+      const response = await axios.post(`${API_URL}/api/posts/${postId}/repost`);
+      if (response.data.reposted) {
+        setRepostedPosts(prev => new Set([...prev, postId]));
+      } else {
+        setRepostedPosts(prev => {
+          const next = new Set(prev);
+          next.delete(postId);
+          return next;
+        });
+      }
+      setPosts(prev => prev.map(p =>
+        p.id === postId ? { ...p, reposts: response.data.reposts } : p
       ));
-    } else {
-      setRepostedPosts(prev => new Set([...prev, postId]));
-      setPosts(prev => prev.map(p => 
-        p.id === postId ? { ...p, reposts: p.reposts + 1 } : p
-      ));
+    } catch (err) {
+      console.error('Error reposting:', err);
     }
   };
 

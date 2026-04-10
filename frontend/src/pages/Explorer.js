@@ -120,21 +120,25 @@ export default function ExplorerPage() {
     setFilteredMappings(filtered);
   }, [mappings, selectedCategory, search]);
 
-  const handleLikeMapping = (mappingId) => {
-    if (likedMappings.has(mappingId)) {
-      setLikedMappings(prev => {
-        const next = new Set(prev);
-        next.delete(mappingId);
-        return next;
-      });
-      setMappings(prev => prev.map(m => 
-        m.id === mappingId ? { ...m, likes: Math.max(0, m.likes - 1) } : m
+  const handleLikeMapping = async (mappingId) => {
+    if (!isAuthenticated) return;
+
+    try {
+      const response = await axios.post(`${API_URL}/api/mappings/${mappingId}/like`);
+      if (response.data.liked) {
+        setLikedMappings(prev => new Set([...prev, mappingId]));
+      } else {
+        setLikedMappings(prev => {
+          const next = new Set(prev);
+          next.delete(mappingId);
+          return next;
+        });
+      }
+      setMappings(prev => prev.map(m =>
+        m.id === mappingId ? { ...m, likes: response.data.likes } : m
       ));
-    } else {
-      setLikedMappings(prev => new Set([...prev, mappingId]));
-      setMappings(prev => prev.map(m => 
-        m.id === mappingId ? { ...m, likes: m.likes + 1 } : m
-      ));
+    } catch (err) {
+      console.error('Error liking mapping:', err);
     }
   };
 
@@ -436,24 +440,47 @@ function GridView({ mappings, likedMappings, onSelectMapping, onLikeMapping }) {
 }
 
 function MappingDetailModal({ mapping, isLiked, onLike, onClose }) {
+  const getYouTubeId = (url) => {
+    if (!url) return null;
+    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?\s]+)/);
+    return match ? match[1] : null;
+  };
+
+  const ytId = getYouTubeId(mapping.video_url);
+
   return (
     <div className="modal-overlay" onClick={onClose} data-testid="mapping-modal">
       <div className="modal-content max-w-2xl w-full m-4" onClick={e => e.stopPropagation()}>
-        {/* Video Preview */}
-        <div className="aspect-video bg-black/50 flex items-center justify-center relative">
-          <div 
-            className="absolute inset-0"
-            style={{ backgroundColor: `${PIN_COLORS[mapping.category] || '#D4AF37'}20` }}
-          />
-          <div className="relative z-10 text-center">
-            <div 
-              className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
-              style={{ backgroundColor: PIN_COLORS[mapping.category] || '#D4AF37' }}
-            >
-              <Play size={32} className="text-black ml-1" />
-            </div>
-            <p className="text-gray-400 text-sm">Aperçu vidéo bientôt disponible</p>
-          </div>
+        {/* Video Preview or Placeholder */}
+        <div className="aspect-video bg-black/50 relative overflow-hidden">
+          {ytId ? (
+            <iframe
+              src={`https://www.youtube.com/embed/${ytId}`}
+              title={mapping.name}
+              className="w-full h-full"
+              frameBorder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : mapping.image ? (
+            <img src={mapping.image} alt={mapping.name} className="w-full h-full object-cover" />
+          ) : (
+            <>
+              <div 
+                className="absolute inset-0"
+                style={{ backgroundColor: `${PIN_COLORS[mapping.category] || '#D4AF37'}20` }}
+              />
+              <div className="relative z-10 text-center flex flex-col items-center justify-center h-full">
+                <div 
+                  className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+                  style={{ backgroundColor: PIN_COLORS[mapping.category] || '#D4AF37' }}
+                >
+                  <MapPin size={32} className="text-black" />
+                </div>
+                <p className="text-gray-400 text-sm">Aucune vidéo disponible</p>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="p-6">

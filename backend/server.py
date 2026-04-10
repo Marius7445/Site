@@ -20,9 +20,14 @@ import jwt
 import secrets
 import httpx
 import io
-from PIL import Image
+from PIL import Image, ImageFilter, ImageOps
 import aiofiles
 import json
+import numpy as np
+from scipy import ndimage
+import base64
+import zipfile
+import shutil
 
 # Configure logging
 logging.basicConfig(
@@ -129,6 +134,7 @@ class MappingCreate(BaseModel):
     x: float
     y: float
     image: Optional[str] = None
+    video_url: Optional[str] = None
 
 class MappingResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -142,7 +148,9 @@ class MappingResponse(BaseModel):
     author_name: str
     author_avatar: Optional[str] = None
     image: Optional[str] = None
+    video_url: Optional[str] = None
     likes: int = 0
+    liked_by: List[str] = []
     created_at: str
 
 class ProfileUpdate(BaseModel):
@@ -709,6 +717,33 @@ async def delete_post(post_id: str, user: dict = Depends(get_current_user)):
     await db.replies.delete_many({"post_id": post_id})
     return {"message": "Post deleted"}
 
+@api_router.post("/posts/{post_id}/repost")
+async def repost_post(post_id: str, user: dict = Depends(get_current_user)):
+    post = await db.posts.find_one({"id": post_id})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    reposted_by = post.get("reposted_by", [])
+    if user["id"] in reposted_by:
+        reposted_by.remove(user["id"])
+        await db.posts.update_one({"id": post_id}, {"$set": {"reposted_by": reposted_by}, "$inc": {"reposts": -1}})
+        return {"reposted": False, "reposts": max(0, post["reposts"] - 1)}
+    else:
+        reposted_by.append(user["id"])
+        await db.posts.update_one({"id": post_id}, {"$set": {"reposted_by": reposted_by}, "$inc": {"reposts": 1}})
+        return {"reposted": True, "reposts": post["reposts"] + 1}
+
+@api_router.get("/posts/search")
+async def search_posts(q: str = "", limit: int = 50):
+    if not q:
+        return []
+    query = {"$or": [
+        {"content": {"$regex": q, "$options": "i"}},
+        {"author_name": {"$regex": q, "$options": "i"}}
+    ]}
+    posts = await db.posts.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return posts
+
 # ============== REPLIES ==============
 
 @api_router.get("/posts/{post_id}/replies")
@@ -775,13 +810,31 @@ async def create_mapping(data: MappingCreate, user: dict = Depends(require_premi
         "author_name": user["name"],
         "author_avatar": user.get("avatar"),
         "image": data.image,
+        "video_url": data.video_url,
         "likes": 0,
+        "liked_by": [],
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.mappings.insert_one(mapping)
     await db.users.update_one({"id": user["id"]}, {"$inc": {"stats.mappings": 1}})
     mapping.pop("_id", None)
     return mapping
+
+@api_router.post("/mappings/{mapping_id}/like")
+async def like_mapping(mapping_id: str, user: dict = Depends(get_current_user)):
+    mapping = await db.mappings.find_one({"id": mapping_id})
+    if not mapping:
+        raise HTTPException(status_code=404, detail="Mapping not found")
+    
+    liked_by = mapping.get("liked_by", [])
+    if user["id"] in liked_by:
+        liked_by.remove(user["id"])
+        await db.mappings.update_one({"id": mapping_id}, {"$set": {"liked_by": liked_by}, "$inc": {"likes": -1}})
+        return {"liked": False, "likes": max(0, mapping["likes"] - 1)}
+    else:
+        liked_by.append(user["id"])
+        await db.mappings.update_one({"id": mapping_id}, {"$set": {"liked_by": liked_by}, "$inc": {"likes": 1}})
+        return {"liked": True, "likes": mapping["likes"] + 1}
 
 @api_router.delete("/mappings/{mapping_id}")
 async def delete_mapping(mapping_id: str, user: dict = Depends(get_current_user)):
@@ -793,87 +846,317 @@ async def delete_mapping(mapping_id: str, user: dict = Depends(get_current_user)
     await db.mappings.delete_one({"id": mapping_id})
     return {"message": "Mapping deleted"}
 
-# ============== DDS CONVERTER ==============
+# ============== PBR TEXTURE CONVERTER ==============
 
-@api_router.post("/converter/upload")
-async def upload_for_conversion(file: UploadFile = File(...)):
-    """Upload image for DDS conversion"""
+DAILY_CONVERSION_LIMIT = 10
+
+def _img_to_array(img: Image.Image) -> np.ndarray:
+    return np.array(img, dtype=np.float64) / 255.0
+
+def _array_to_img(arr: np.ndarray) -> Image.Image:
+    arr_clipped = np.clip(arr * 255, 0, 255).astype(np.uint8)
+    if arr_clipped.ndim == 2:
+        return Image.fromarray(arr_clipped, mode='L')
+    return Image.fromarray(arr_clipped, mode='RGB')
+
+def generate_diffuse_map(img: Image.Image) -> Image.Image:
+    """Diffuse map: color-corrected version optimized for FiveM rendering."""
+    arr = _img_to_array(img.convert('RGB'))
+    # Slight contrast boost + gamma correction for FiveM engine
+    mean = arr.mean()
+    arr = (arr - mean) * 1.1 + mean
+    arr = np.clip(arr, 0, 1)
+    # Apply slight gamma for FiveM compatibility
+    arr = np.power(arr, 0.95)
+    return _array_to_img(arr)
+
+def generate_height_map(img: Image.Image) -> Image.Image:
+    """Height map: luminance-based grayscale."""
+    gray = img.convert('L')
+    arr = np.array(gray, dtype=np.float64)
+    # Enhance contrast for better height perception
+    arr = (arr - arr.min()) / (arr.max() - arr.min() + 1e-8) * 255
+    # Slight blur to smooth out noise
+    arr = ndimage.gaussian_filter(arr, sigma=0.8)
+    return Image.fromarray(arr.astype(np.uint8), mode='L')
+
+def generate_normal_map(img: Image.Image, strength: float = 2.0) -> Image.Image:
+    """Normal map from height using Sobel operators."""
+    height = np.array(generate_height_map(img), dtype=np.float64) / 255.0
+    # Sobel gradients
+    dx = ndimage.sobel(height, axis=1) * strength
+    dy = ndimage.sobel(height, axis=0) * strength
+    # Normal vector: (-dx, -dy, 1) normalized
+    dz = np.ones_like(height)
+    length = np.sqrt(dx**2 + dy**2 + dz**2)
+    nx = -dx / length
+    ny = -dy / length
+    nz = dz / length
+    # Map from [-1,1] to [0,1] for RGB encoding
+    normal = np.stack([
+        (nx * 0.5 + 0.5),
+        (ny * 0.5 + 0.5),
+        (nz * 0.5 + 0.5)
+    ], axis=-1)
+    return _array_to_img(normal)
+
+def generate_specular_map(img: Image.Image) -> Image.Image:
+    """Specular map: luminance with contrast boost for reflective areas."""
+    gray = np.array(img.convert('L'), dtype=np.float64) / 255.0
+    # Boost contrast - highlights become more specular
+    gray = np.power(gray, 0.7)
+    gray = (gray - gray.min()) / (gray.max() - gray.min() + 1e-8)
+    # Slight sharpening
+    gray_img = _array_to_img(np.stack([gray]*3, axis=-1))
+    gray_img = gray_img.filter(ImageFilter.SHARPEN)
+    result = np.array(gray_img.convert('L'), dtype=np.float64) / 255.0
+    return Image.fromarray((result * 255).astype(np.uint8), mode='L')
+
+def generate_roughness_map(img: Image.Image) -> Image.Image:
+    """Roughness map: inverse of specular with smoothing."""
+    spec = np.array(generate_specular_map(img), dtype=np.float64) / 255.0
+    roughness = 1.0 - spec
+    # Smooth out for more natural roughness variation
+    roughness = ndimage.gaussian_filter(roughness, sigma=1.2)
+    roughness = np.clip(roughness, 0, 1)
+    return Image.fromarray((roughness * 255).astype(np.uint8), mode='L')
+
+def generate_ao_map(img: Image.Image) -> Image.Image:
+    """Ambient Occlusion: local contrast and edge darkening."""
+    gray = np.array(img.convert('L'), dtype=np.float64) / 255.0
+    # Multi-scale AO simulation
+    blur_small = ndimage.gaussian_filter(gray, sigma=2)
+    blur_large = ndimage.gaussian_filter(gray, sigma=8)
+    # AO = difference between scales (crevices are darker)
+    ao = 1.0 - np.abs(blur_small - blur_large) * 3
+    ao = np.clip(ao, 0, 1)
+    # Enhance
+    ao = np.power(ao, 0.8)
+    return Image.fromarray((ao * 255).astype(np.uint8), mode='L')
+
+def generate_metallic_map(img: Image.Image) -> Image.Image:
+    """Metallic map: based on color saturation analysis."""
+    rgb = _img_to_array(img.convert('RGB'))
+    r, g, b = rgb[:,:,0], rgb[:,:,1], rgb[:,:,2]
+    # Low saturation + high brightness = metallic
+    max_c = np.maximum(np.maximum(r, g), b)
+    min_c = np.minimum(np.minimum(r, g), b)
+    saturation = (max_c - min_c) / (max_c + 1e-8)
+    luminance = 0.299 * r + 0.587 * g + 0.114 * b
+    # Metallic areas: low saturation, moderate-high luminance
+    metallic = (1.0 - saturation) * luminance
+    metallic = np.power(metallic, 1.5)
+    metallic = (metallic - metallic.min()) / (metallic.max() - metallic.min() + 1e-8)
+    return Image.fromarray((metallic * 255).astype(np.uint8), mode='L')
+
+def generate_emissive_map(img: Image.Image) -> Image.Image:
+    """Emissive map: extract bright/hot areas."""
+    rgb = _img_to_array(img.convert('RGB'))
+    luminance = 0.299 * rgb[:,:,0] + 0.587 * rgb[:,:,1] + 0.114 * rgb[:,:,2]
+    # Only keep very bright areas (threshold)
+    threshold = 0.75
+    emissive = np.where(luminance > threshold, (luminance - threshold) / (1.0 - threshold), 0)
+    emissive = np.power(emissive, 0.5)  # soften falloff
+    return Image.fromarray((emissive * 255).astype(np.uint8), mode='L')
+
+PBR_GENERATORS = {
+    'diffuse': generate_diffuse_map,
+    'normal': generate_normal_map,
+    'specular': generate_specular_map,
+    'roughness': generate_roughness_map,
+    'ao': generate_ao_map,
+    'metallic': generate_metallic_map,
+    'emissive': generate_emissive_map,
+    'height': generate_height_map,
+}
+
+PBR_SUFFIXES = {
+    'diffuse': '_d', 'normal': '_n', 'specular': '_s', 'roughness': '_r',
+    'ao': '_ao', 'metallic': '_m', 'emissive': '_e', 'height': '_h',
+}
+
+@api_router.post("/converter/generate-pbr")
+async def generate_pbr_maps(
+    file: UploadFile = File(...),
+    maps: str = Form("diffuse,normal"),
+    resolution: str = Form("1024"),
+    output_format: str = Form("PNG"),
+    request: Request = None
+):
+    """Generate real PBR maps from uploaded texture."""
+    # Check daily limit for non-premium users
+    user = await get_optional_user(request)
+    user_id = user["id"] if user else (request.client.host if request.client else "anonymous")
+    is_premium = user.get("is_premium", False) if user else False
+    is_admin = user.get("role") == "admin" if user else False
+
+    if not is_premium and not is_admin:
+        today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        today_count = await db.conversions.count_documents({
+            "user_id": user_id,
+            "created_at": {"$gte": today_start}
+        })
+        if today_count >= DAILY_CONVERSION_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Limite quotidienne atteinte ({DAILY_CONVERSION_LIMIT}/jour). Passez Premium pour des conversions illimitées."
+            )
+
+    # Validate file
     allowed_types = ["image/png", "image/jpeg", "image/jpg", "image/webp"]
     if file.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Invalid file type. Allowed: PNG, JPG, WEBP")
-    
-    # Max 10MB
-    max_size = 10 * 1024 * 1024
-    contents = await file.read()
-    if len(contents) > max_size:
-        raise HTTPException(status_code=400, detail="File too large. Max 10MB")
-    
-    # Save temporarily
-    file_id = f"upload_{uuid.uuid4().hex[:12]}"
-    temp_path = f"/tmp/{file_id}_{file.filename}"
-    
-    async with aiofiles.open(temp_path, 'wb') as f:
-        await f.write(contents)
-    
-    return {
-        "file_id": file_id,
-        "filename": file.filename,
-        "size": len(contents),
-        "temp_path": temp_path
-    }
+        raise HTTPException(status_code=400, detail="Format non supporté. Utilisez PNG, JPG ou WEBP.")
 
-@api_router.post("/converter/convert")
-async def convert_to_dds(
-    file_id: str = Form(...),
-    format: str = Form("DXT5"),
-    resolution: str = Form("1024"),
-    mipmaps: bool = Form(True)
-):
-    """Convert uploaded image to DDS format"""
-    # Find temp file
-    import glob
-    matches = glob.glob(f"/tmp/{file_id}_*")
-    if not matches:
-        raise HTTPException(status_code=404, detail="Upload not found")
-    
-    temp_path = matches[0]
-    output_filename = temp_path.rsplit('.', 1)[0] + ".dds"
-    
+    contents = await file.read()
+    if len(contents) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Fichier trop volumineux. Maximum 10MB.")
+
+    selected_maps = [m.strip() for m in maps.split(",") if m.strip() in PBR_GENERATORS]
+    if not selected_maps:
+        raise HTTPException(status_code=400, detail="Aucune map valide sélectionnée.")
+
+    res = int(resolution)
+    if res not in [256, 512, 1024, 2048]:
+        raise HTTPException(status_code=400, detail="Résolution invalide.")
+
+    # Process image
     try:
-        # Use Pillow for basic conversion
-        img = Image.open(temp_path)
-        
-        # Resize if needed
-        res = int(resolution)
-        if img.width != res or img.height != res:
-            img = img.resize((res, res), Image.Resampling.LANCZOS)
-        
-        # Convert to RGBA
-        if img.mode != 'RGBA':
-            img = img.convert('RGBA')
-        
-        # Save as DDS (Pillow supports basic DDS)
-        img.save(output_filename, format='DDS')
-        
-        # Read the converted file
-        async with aiofiles.open(output_filename, 'rb') as f:
-            dds_content = await f.read()
-        
-        # Clean up
-        os.remove(temp_path)
-        os.remove(output_filename)
-        
-        return StreamingResponse(
-            io.BytesIO(dds_content),
-            media_type="application/octet-stream",
-            headers={"Content-Disposition": f"attachment; filename={file_id}.dds"}
-        )
+        src_img = Image.open(io.BytesIO(contents))
+        if src_img.mode == 'RGBA':
+            bg = Image.new('RGB', src_img.size, (128, 128, 128))
+            bg.paste(src_img, mask=src_img.split()[3])
+            src_img = bg
+        elif src_img.mode != 'RGB':
+            src_img = src_img.convert('RGB')
+
+        # Resize
+        src_img = src_img.resize((res, res), Image.Resampling.LANCZOS)
+
+        # Generate each map
+        batch_id = f"pbr_{uuid.uuid4().hex[:12]}"
+        output_dir = f"/tmp/{batch_id}"
+        os.makedirs(output_dir, exist_ok=True)
+
+        results = []
+        base_name = file.filename.rsplit('.', 1)[0] if '.' in file.filename else file.filename
+
+        for map_type in selected_maps:
+            generator = PBR_GENERATORS[map_type]
+            generated = generator(src_img)
+
+            # Resize to target resolution if needed
+            if generated.size != (res, res):
+                generated = generated.resize((res, res), Image.Resampling.LANCZOS)
+
+            # Save file
+            suffix = PBR_SUFFIXES[map_type]
+            ext = "png"  # Always save as PNG internally
+            out_filename = f"{base_name}{suffix}.{ext}"
+            out_path = os.path.join(output_dir, out_filename)
+            generated.save(out_path, format='PNG')
+
+            # Generate base64 preview (small thumbnail)
+            preview_img = generated.resize((256, 256), Image.Resampling.LANCZOS)
+            if preview_img.mode == 'L':
+                preview_img = preview_img.convert('RGB')
+            buf = io.BytesIO()
+            preview_img.save(buf, format='JPEG', quality=75)
+            preview_b64 = base64.b64encode(buf.getvalue()).decode('utf-8')
+
+            results.append({
+                "map_type": map_type,
+                "filename": out_filename,
+                "preview": f"data:image/jpeg;base64,{preview_b64}",
+            })
+
+        # Log conversion
+        await db.conversions.insert_one({
+            "user_id": user_id,
+            "batch_id": batch_id,
+            "maps": selected_maps,
+            "resolution": res,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+
+        # Get remaining conversions
+        remaining = None
+        if not is_premium and not is_admin:
+            today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+            today_count = await db.conversions.count_documents({
+                "user_id": user_id,
+                "created_at": {"$gte": today_start}
+            })
+            remaining = max(0, DAILY_CONVERSION_LIMIT - today_count)
+
+        return {
+            "batch_id": batch_id,
+            "maps": results,
+            "resolution": res,
+            "remaining_today": remaining
+        }
+
     except Exception as e:
-        logger.error(f"Conversion error: {e}")
-        # Clean up on error
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
-        raise HTTPException(status_code=500, detail=f"Conversion failed: {str(e)}")
+        logger.error(f"PBR generation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Erreur de génération: {str(e)}")
+
+@api_router.get("/converter/download/{batch_id}/{filename}")
+async def download_single_map(batch_id: str, filename: str):
+    """Download a single generated PBR map."""
+    file_path = f"/tmp/{batch_id}/{filename}"
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Fichier non trouvé")
+
+    async with aiofiles.open(file_path, 'rb') as f:
+        content = await f.read()
+
+    return StreamingResponse(
+        io.BytesIO(content),
+        media_type="image/png",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+@api_router.get("/converter/download-zip/{batch_id}")
+async def download_zip(batch_id: str):
+    """Download all generated maps as a ZIP."""
+    output_dir = f"/tmp/{batch_id}"
+    if not os.path.exists(output_dir):
+        raise HTTPException(status_code=404, detail="Batch non trouvé")
+
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for fname in os.listdir(output_dir):
+            fpath = os.path.join(output_dir, fname)
+            if os.path.isfile(fpath):
+                zf.write(fpath, fname)
+
+    zip_buffer.seek(0)
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename=FiveSurface_PBR_{batch_id}.zip"}
+    )
+
+@api_router.get("/converter/remaining")
+async def get_remaining_conversions(request: Request):
+    """Get remaining daily conversions for current user."""
+    user = await get_optional_user(request)
+    user_id = user["id"] if user else (request.client.host if request.client else "anonymous")
+    is_premium = user.get("is_premium", False) if user else False
+    is_admin = user.get("role") == "admin" if user else False
+
+    if is_premium or is_admin:
+        return {"remaining": None, "limit": None, "is_premium": True}
+
+    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    today_count = await db.conversions.count_documents({
+        "user_id": user_id,
+        "created_at": {"$gte": today_start}
+    })
+    return {
+        "remaining": max(0, DAILY_CONVERSION_LIMIT - today_count),
+        "limit": DAILY_CONVERSION_LIMIT,
+        "is_premium": False
+    }
 
 # ============== ADMIN ENDPOINTS ==============
 
@@ -991,6 +1274,8 @@ async def startup():
     await db.posts.create_index("author_id")
     await db.mappings.create_index("id", unique=True)
     await db.login_attempts.create_index("identifier")
+    await db.conversions.create_index("user_id")
+    await db.conversions.create_index("created_at")
     
     # Seed admin
     existing = await db.users.find_one({"email": ADMIN_EMAIL.lower()})
