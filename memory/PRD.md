@@ -1,102 +1,86 @@
-# FiveSurface - Platform Requirements Document
+# FiveSurface - PRD
 
-## Latest Update: January 2026
+## Problem Statement
+Redesign and build a modern, Apple-style platform for GTA V / FiveM creators called "FiveSurface". Key features include:
+- A functional DDS/PBR texture converter (Diffuse, Specular, Normal, Roughness, AO, Metallic, Emissive, Height)
+- An interactive Los Santos map (Explorer) with placeable mapping pins
+- A modern Forum (Twitter-like)
+- Authentication (JWT + Google OAuth)
+- Premium features (custom profiles, badges) and Admin panel
+- 10/day conversion limit for non-premium users
 
-### Recent Changes:
-- ✅ Convertisseur mis à jour avec toutes les maps PBR (Diffuse, Normal, Specular, Roughness, AO, Metallic, Emissive, Height)
-- ✅ Page Studio supprimée
-- ✅ Forum simplifié avec barre de recherche uniquement
-- ✅ Reposts/Likes/Bookmarks fonctionnels
-- ✅ Menus déroulants custom (notifications, profil utilisateur, catégories)
-- ✅ Placement de pin par clic souris sur la carte
-- ✅ Avis factices ajoutés en bas de l'accueil
-- ✅ UI style Apple améliorée
-- ✅ Export HTML/CSS/JS disponible en ZIP
+## User Persona
+French-speaking GTA V / FiveM creators who need tools for texture conversion, map exploration, and community interaction.
 
-### Download ZIP:
-Le fichier HTML/CSS/JS est disponible à: `/FiveSurface_HTML_CSS_JS.zip`
+## Tech Stack
+- Frontend: React.js, Tailwind CSS, Shadcn/UI
+- Backend: FastAPI (Python), MongoDB (Motor)
+- Image Processing: NumPy, SciPy, Pillow
+- Auth: JWT (httpOnly cookies) + Emergent Google OAuth
 
-## Original Problem Statement
-Plateforme de création et partage d'assets pour FiveM (modding GTA V) avec:
-- Carte interactive de Los Santos avec pins pour les mappings
-- Forum communautaire style Twitter
-- Convertisseur de textures DDS
-- Système d'authentification OAuth
-- Profils Premium personnalisables
-- Panel Admin sécurisé
-- Système de badges
+## Core Architecture
+```
+/app/
+├── backend/
+│   ├── server.py          # All API endpoints
+│   ├── requirements.txt
+│   └── .env
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── layout/Header.js
+│   │   │   └── ui/Icons.js
+│   │   ├── context/AuthContext.js
+│   │   ├── pages/
+│   │   │   ├── Home.js, Auth.js, Explorer.js, Forum.js
+│   │   │   ├── Converter.js, Profile.js, Admin.js
+│   │   └── App.js
+│   └── tailwind.config.js
+```
 
-## Architecture
-- **Frontend**: React.js + Tailwind CSS + Framer Motion
-- **Backend**: FastAPI (Python) 
-- **Database**: MongoDB
-- **Authentication**: JWT + Google OAuth via Emergent Auth
-- **Map Library**: react-zoom-pan-pinch
+## What's Implemented (as of Feb 2026)
 
-## User Personas
-1. **Créateur FiveM** - Partage ses mappings et textures
-2. **Développeur** - Cherche des ressources pour ses serveurs
-3. **Premium User** - Personnalise son profil et ajoute des pins sur la carte
-4. **Admin** - Modère le contenu et gère les utilisateurs
+### Completed Features
+1. **Full Apple-style UI** - Home, Forum, Explorer, Converter, Auth, Profile, Admin pages
+2. **Real PBR Texture Converter** (WORKING)
+   - Backend generates actual maps using NumPy/SciPy/Pillow algorithms
+   - Diffuse, Normal, Specular, Roughness, AO, Metallic, Emissive, Height
+   - Base64 preview thumbnails + file download (single + ZIP)
+   - Daily limit: 10/day for non-premium, unlimited for premium
+3. **Forum with persistent interactions** (WORKING)
+   - Create/delete posts, Like (toggle, persisted), Repost (toggle, persisted)
+   - Replies, Search, Pinned posts
+4. **Explorer Map** (WORKING)
+   - Los Santos interactive map with zoom/pan
+   - Pin placement, category filtering, grid/map views
+   - Mapping likes persisted in DB
+   - YouTube video embed support in mapping modal
+5. **Auth System** (WORKING)
+   - JWT login/register with httpOnly cookies
+   - Google OAuth via Emergent Auth
+   - Brute force protection, token refresh
+6. **Admin Panel** - User management, post management, stats
+7. **Premium System** - Upgrade, badges, unlimited conversions
 
-## Core Requirements (Static)
-- [x] Authentication (login/register/OAuth)
-- [x] Interactive Los Santos Map with pins
-- [x] Forum with posts, likes, replies
-- [x] DDS Texture Converter
-- [x] User Profiles with badges
-- [x] Admin Panel
-- [x] Premium features (profile customization, add pins)
+## API Endpoints
+- `POST /api/converter/generate-pbr` - Generate PBR maps
+- `GET /api/converter/download/{batch_id}/{filename}` - Download single map
+- `GET /api/converter/download-zip/{batch_id}` - Download all as ZIP
+- `GET /api/converter/remaining` - Check daily limit
+- `POST /api/posts/{id}/like` - Toggle like (persisted)
+- `POST /api/posts/{id}/repost` - Toggle repost (persisted)
+- `POST /api/mappings/{id}/like` - Toggle mapping like (persisted)
 
-## What's Been Implemented (January 2026)
-### MVP Features
-- ✅ Full authentication system (email/password + Google OAuth)
-- ✅ Forum page style Twitter avec posts, likes, réponses
-- ✅ Map Explorer de Los Santos interactive avec zoom/pan
-- ✅ Système de pins sur la carte (regroupement automatique)
-- ✅ Convertisseur DDS avec drag & drop
-- ✅ Profils utilisateurs avec badges personnalisés
-- ✅ Panel Admin avec stats et gestion utilisateurs
-- ✅ Design premium style Apple (dark theme, gold accents)
+## P0 Issues (Resolved)
+- [x] Mocked PBR conversion → Real algorithms implemented
+- [x] Forum likes/reposts not persisting → API wired up
+- [x] Explorer likes not persisting → API wired up
+- [x] YouTube videos not working → Embed support added
 
-### API Endpoints
-- `/api/auth/register` - Inscription
-- `/api/auth/login` - Connexion
-- `/api/auth/logout` - Déconnexion
-- `/api/auth/me` - Info utilisateur courant
-- `/api/auth/oauth/session` - Google OAuth
-- `/api/posts` - CRUD Forum posts
-- `/api/posts/{id}/like` - Like/Unlike post
-- `/api/posts/{id}/replies` - Réponses
-- `/api/mappings` - CRUD Mappings
-- `/api/users/{id}` - Profils utilisateurs
-- `/api/admin/*` - Endpoints admin
-
-## Prioritized Backlog
-### P0 (Critical)
-- All done for MVP
-
-### P1 (High Priority)
-- [ ] GitHub OAuth integration (requires client credentials)
-- [ ] Discord OAuth integration (requires client credentials)
-- [ ] Real DDS conversion with proper compression
-- [ ] File upload for avatars/banners
-
-### P2 (Medium Priority)
-- [ ] 3D map view option
-- [ ] Follow/Followers system
-- [ ] Notifications
-- [ ] Search users
-- [ ] Post images
-
-### P3 (Nice to Have)
-- [ ] Dark/Light theme toggle
-- [ ] Email verification
-- [ ] Password reset
-- [ ] Export mappings to FiveM format
-
-## Next Tasks
-1. Add real file upload for profile pictures
-2. Implement GitHub/Discord OAuth when credentials provided
-3. Add notifications system
-4. Implement 3D map view with Three.js
+## Backlog / Future Tasks
+- **P1**: 3D Los Santos Map (Three.js / React Three Fiber)
+- **P1**: Verify full OAuth flow (GitHub, Discord)
+- **P1**: Map pin placement UX improvement (easier click-to-place)
+- **P2**: MySQL/MariaDB migration
+- **P2**: Full premium features (custom profiles, advanced badges)
+- **P2**: Static HTML/CSS/JS export update
