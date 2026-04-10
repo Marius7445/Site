@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File, Form
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File, Form, Body
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -29,6 +29,7 @@ import base64
 import zipfile
 import shutil
 import struct
+import random
 
 # Configure logging
 logging.basicConfig(
@@ -764,6 +765,8 @@ async def get_post(post_id: str):
 
 @api_router.post("/posts")
 async def create_post(data: PostCreate, user: dict = Depends(get_current_user)):
+    if not user.get("is_premium") and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Seuls les membres Premium peuvent publier.")
     post_id = f"post_{uuid.uuid4().hex[:12]}"
     post = {
         "id": post_id,
@@ -950,7 +953,7 @@ async def delete_mapping(mapping_id: str, user: dict = Depends(get_current_user)
 
 # ============== PBR TEXTURE CONVERTER ==============
 
-DAILY_CONVERSION_LIMIT = 10
+DAILY_CONVERSION_LIMIT = 15
 
 def _img_to_array(img: Image.Image) -> np.ndarray:
     return np.array(img, dtype=np.float64) / 255.0
@@ -1170,12 +1173,14 @@ async def generate_pbr_maps(
     metallic_bias: str = Form("3"),
     request: Request = None
 ):
-    """Generate real PBR maps from uploaded texture."""
-    # Check daily limit for non-premium users
+    """Generate real PBR maps from uploaded texture. Requires authentication."""
+    # Require authentication
     user = await get_optional_user(request)
-    user_id = user["id"] if user else (request.client.host if request.client else "anonymous")
-    is_premium = user.get("is_premium", False) if user else False
-    is_admin = user.get("role") == "admin" if user else False
+    if not user:
+        raise HTTPException(status_code=401, detail="Connectez-vous pour utiliser le convertisseur.")
+    user_id = user["id"]
+    is_premium = user.get("is_premium", False)
+    is_admin = user.get("role") == "admin"
 
     if not is_premium and not is_admin:
         today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
@@ -1186,7 +1191,7 @@ async def generate_pbr_maps(
         if today_count >= DAILY_CONVERSION_LIMIT:
             raise HTTPException(
                 status_code=429,
-                detail=f"Limite quotidienne atteinte ({DAILY_CONVERSION_LIMIT}/jour). Passez Premium pour des conversions illimitées."
+                detail=f"Limite quotidienne atteinte ({DAILY_CONVERSION_LIMIT}/jour). Passez Premium pour des conversions illimitees."
             )
 
     # Validate file
@@ -1606,3 +1611,79 @@ async def startup():
 @app.on_event("shutdown")
 async def shutdown():
     client.close()
+
+# ============== PARTNERS ==============
+
+class PartnerCreate(BaseModel):
+    name: str
+    description: str
+    image_url: Optional[str] = None
+    link: Optional[str] = None
+    active: bool = True
+
+@api_router.get("/partners")
+async def get_partners():
+    partners = await db.partners.find({"active": True}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return partners
+
+@api_router.get("/partners/featured")
+async def get_featured_partner():
+    """Get a random active partner for popup notification."""
+    partners = await db.partners.find({"active": True}, {"_id": 0}).to_list(100)
+    if not partners:
+        return None
+    import random
+    return random.choice(partners)
+
+@api_router.post("/admin/partners")
+async def create_partner(data: PartnerCreate, user: dict = Depends(require_admin)):
+    partner = {
+        "id": f"partner_{uuid.uuid4().hex[:12]}",
+        "name": data.name,
+        "description": data.description,
+        "image_url": data.image_url,
+        "link": data.link,
+        "active": data.active,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.partners.insert_one(partner)
+    partner.pop("_id", None)
+    return partner
+
+@api_router.get("/admin/partners")
+async def admin_get_partners(user: dict = Depends(require_admin)):
+    partners = await db.partners.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return partners
+
+@api_router.put("/admin/partners/{partner_id}")
+async def update_partner(partner_id: str, data: PartnerCreate, user: dict = Depends(require_admin)):
+    update = {k: v for k, v in data.model_dump().items() if v is not None}
+    await db.partners.update_one({"id": partner_id}, {"$set": update})
+    updated = await db.partners.find_one({"id": partner_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/admin/partners/{partner_id}")
+async def delete_partner(partner_id: str, user: dict = Depends(require_admin)):
+    await db.partners.delete_one({"id": partner_id})
+    return {"message": "Partner deleted"}
+
+# ============== ADMIN MAPPINGS ==============
+
+@api_router.get("/admin/mappings")
+async def admin_get_mappings(user: dict = Depends(require_admin)):
+    mappings = await db.mappings.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return {"mappings": mappings}
+
+@api_router.delete("/admin/mappings/{mapping_id}")
+async def admin_delete_mapping(mapping_id: str, user: dict = Depends(require_admin)):
+    await db.mappings.delete_one({"id": mapping_id})
+    return {"message": "Mapping deleted"}
+
+@api_router.put("/admin/mappings/{mapping_id}")
+async def admin_update_mapping(mapping_id: str, data: dict = Body(...), user: dict = Depends(require_admin)):
+    allowed = {"name", "description", "category", "x", "y", "video_url"}
+    update = {k: v for k, v in data.items() if k in allowed}
+    if update:
+        await db.mappings.update_one({"id": mapping_id}, {"$set": update})
+    updated = await db.mappings.find_one({"id": mapping_id}, {"_id": 0})
+    return updated

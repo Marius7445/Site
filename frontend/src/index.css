@@ -6,27 +6,32 @@
 
 @layer base {
   :root {
-    --background: 0 0% 2%;
-    --foreground: 0 0% 100%;
-    --card: 0 0% 6%;
-    --card-foreground: 0 0% 100%;
-    --popover: 0 0% 6%;
-    --popover-foreground: 0 0% 100%;
-    --primary: 43 69% 52%;
+    --gold: #B7A486;
+    --cream: #FFE9C5;
+    --bg: #0A0A0A;
+    --card-bg: rgba(255,233,197,0.03);
+    --border-color: rgba(183,164,134,0.12);
+    --background: 0 0% 4%;
+    --foreground: 36 100% 95%;
+    --card: 36 20% 6%;
+    --card-foreground: 36 100% 95%;
+    --popover: 36 20% 6%;
+    --popover-foreground: 36 100% 95%;
+    --primary: 36 35% 62%;
     --primary-foreground: 0 0% 0%;
-    --secondary: 0 0% 8%;
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 12%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 0 0% 12%;
-    --accent-foreground: 0 0% 100%;
+    --secondary: 36 10% 10%;
+    --secondary-foreground: 36 100% 95%;
+    --muted: 36 10% 14%;
+    --muted-foreground: 36 10% 55%;
+    --accent: 36 10% 14%;
+    --accent-foreground: 36 100% 95%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 12%;
-    --input: 0 0% 12%;
-    --ring: 43 69% 52%;
-    --radius: 0.75rem;
-    --chart-1: 43 69% 52%;
+    --border: 36 15% 14%;
+    --input: 36 15% 14%;
+    --ring: 36 35% 62%;
+    --radius: 0.875rem;
+    --chart-1: 36 35% 62%;
     --chart-2: 217 91% 60%;
     --chart-3: 142 76% 36%;
     --chart-4: 262 83% 58%;
@@ -35,13 +40,11 @@
 }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
+  * { @apply border-border; }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: #050505;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+    background: #0A0A0A;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Outfit', sans-serif;
@@ -49,224 +52,185 @@
   }
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(183,164,134,0.15); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(183,164,134,0.3); }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-/* Glass Effect */
+/* ============ GLASS SYSTEM ============ */
 .glass {
-  @apply bg-black/80 backdrop-blur-2xl border border-white/10;
+  background: rgba(255,233,197,0.03);
+  backdrop-filter: blur(40px) saturate(1.3);
+  -webkit-backdrop-filter: blur(40px) saturate(1.3);
+  border: 1px solid rgba(183,164,134,0.1);
 }
 
-/* Button Styles */
+.glass-strong {
+  background: rgba(255,233,197,0.06);
+  backdrop-filter: blur(60px) saturate(1.5);
+  -webkit-backdrop-filter: blur(60px) saturate(1.5);
+  border: 1px solid rgba(183,164,134,0.15);
+}
+
+/* ============ BUTTONS ============ */
 .btn-gold {
-  @apply bg-[#D4AF37] text-black font-semibold px-6 py-2.5 rounded-lg border-none cursor-pointer 
-         transition-all duration-200 inline-flex items-center gap-2
-         hover:bg-[#E5C259] active:scale-[0.97]
-         disabled:opacity-50 disabled:cursor-not-allowed;
-  box-shadow: 0 0 20px rgba(212,175,55,0.15);
+  @apply font-semibold px-6 py-2.5 rounded-xl border-none cursor-pointer 
+         transition-all duration-300 inline-flex items-center gap-2
+         active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed;
+  background: linear-gradient(135deg, #B7A486 0%, #D4C4A0 100%);
+  color: #0A0A0A;
+  box-shadow: 0 4px 24px rgba(183,164,134,0.2);
 }
-
 .btn-gold:hover {
-  box-shadow: 0 0 30px rgba(212,175,55,0.25);
-}
-
-.btn-secondary {
-  @apply bg-white/5 text-white font-medium px-6 py-2.5 rounded-lg border border-white/10 cursor-pointer
-         transition-all duration-200 inline-flex items-center gap-2
-         hover:bg-white/10
-         disabled:opacity-50 disabled:cursor-not-allowed;
-}
-
-/* Card Styles */
-.card {
-  @apply bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-2xl transition-all duration-300;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-}
-
-.card:hover {
-  @apply border-white/[0.15];
-  box-shadow: 0 16px 48px rgba(212,175,55,0.05);
+  box-shadow: 0 8px 32px rgba(183,164,134,0.35);
   transform: translateY(-1px);
 }
 
-/* Input Styles */
+.btn-secondary {
+  @apply font-medium px-6 py-2.5 rounded-xl cursor-pointer
+         transition-all duration-300 inline-flex items-center gap-2
+         hover:bg-[#B7A486]/10 disabled:opacity-40 disabled:cursor-not-allowed;
+  background: rgba(183,164,134,0.06);
+  color: #FFE9C5;
+  border: 1px solid rgba(183,164,134,0.15);
+}
+
+/* ============ CARDS ============ */
+.card {
+  background: rgba(255,233,197,0.025);
+  backdrop-filter: blur(40px) saturate(1.2);
+  -webkit-backdrop-filter: blur(40px) saturate(1.2);
+  border: 1px solid rgba(183,164,134,0.08);
+  border-radius: 1rem;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card:hover {
+  border-color: rgba(183,164,134,0.18);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3), 0 0 40px rgba(183,164,134,0.04);
+}
+
+/* ============ INPUTS ============ */
 input, textarea, select {
-  @apply bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-white text-sm
-         transition-all duration-200 w-full
-         focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37]
-         placeholder:text-white/30;
+  @apply rounded-xl px-4 py-3 text-sm transition-all duration-200 w-full;
+  background: rgba(183,164,134,0.04);
+  border: 1px solid rgba(183,164,134,0.1);
+  color: #FFE9C5;
+}
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: #B7A486;
+  box-shadow: 0 0 0 3px rgba(183,164,134,0.1);
+}
+input::placeholder, textarea::placeholder {
+  color: rgba(183,164,134,0.3);
 }
 
-/* Animations */
+/* ============ ANIMATIONS ============ */
 @keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
-
-.animate-fade-up {
-  animation: fadeUp 0.5s ease forwards;
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(183,164,134,0.1); }
+  50% { box-shadow: 0 0 40px rgba(183,164,134,0.25); }
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.3s ease forwards;
-}
+.animate-fade-up { animation: fadeUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.animate-fade-in { animation: fadeIn 0.3s ease forwards; }
+.animate-float { animation: float 3s ease-in-out infinite; }
+.animate-glow { animation: glow-pulse 2s ease-in-out infinite; }
 
-/* Badge Styles */
-.badge {
-  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
-}
+/* ============ BADGES ============ */
+.badge { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium; }
+.badge-gold { background: rgba(183,164,134,0.15); color: #B7A486; }
+.badge-blue { @apply bg-blue-500/15 text-blue-400; }
+.badge-green { @apply bg-emerald-500/15 text-emerald-400; }
+.badge-red { @apply bg-red-500/15 text-red-400; }
+.badge-purple { @apply bg-purple-500/15 text-purple-400; }
 
-.badge-gold {
-  @apply bg-[#D4AF37]/20 text-[#D4AF37];
-}
-
-.badge-blue {
-  @apply bg-blue-500/20 text-blue-400;
-}
-
-.badge-green {
-  @apply bg-green-500/20 text-green-400;
-}
-
-.badge-red {
-  @apply bg-red-500/20 text-red-400;
-}
-
-.badge-purple {
-  @apply bg-purple-500/20 text-purple-400;
-}
-
-.badge-gray {
-  @apply bg-gray-500/20 text-gray-400;
-}
-
-.badge-pink {
-  @apply bg-pink-500/20 text-pink-400;
-}
-
-/* Map Pin */
+/* ============ MAP ============ */
 .map-pin {
   @apply absolute cursor-pointer transition-all duration-200 z-10;
   transform: translate(-50%, -100%);
 }
-
 .map-pin:hover {
-  transform: translate(-50%, -100%) scale(1.2);
+  transform: translate(-50%, -100%) scale(1.25);
   z-index: 20;
 }
-
 .map-pin-cluster {
-  @apply bg-[#D4AF37] text-black w-8 h-8 rounded-full flex items-center justify-center font-semibold text-xs;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
+  @apply w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs;
+  background: #B7A486;
+  color: #0A0A0A;
+  box-shadow: 0 4px 16px rgba(183,164,134,0.4);
 }
 
-/* Drag & Drop Zone */
-.drop-zone {
-  @apply border-2 border-dashed border-white/10 rounded-3xl p-12 text-center transition-all duration-300 cursor-pointer;
+/* ============ MODALS ============ */
+.modal-overlay {
+  @apply fixed inset-0 flex items-center justify-center z-50;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(12px);
+  animation: fadeIn 0.15s ease;
+}
+.modal-content {
+  background: #111;
+  border: 1px solid rgba(183,164,134,0.1);
+  border-radius: 1.25rem;
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+  animation: fadeUp 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.drop-zone:hover,
-.drop-zone.dragging {
-  @apply border-[#D4AF37] bg-[#D4AF37]/5;
-}
-
-/* Tab Styles */
+/* ============ TABS ============ */
 .tab {
-  @apply px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-all duration-200 
-         text-gray-400 bg-transparent border-none
-         hover:text-white hover:bg-white/5;
+  @apply px-4 py-2 rounded-xl text-sm font-medium cursor-pointer transition-all duration-200;
+  color: rgba(183,164,134,0.5);
 }
+.tab:hover { color: #FFE9C5; background: rgba(183,164,134,0.06); }
+.tab.active { background: #B7A486; color: #0A0A0A; }
 
-.tab.active {
-  @apply text-black bg-[#D4AF37];
-}
-
-/* Avatar */
-.avatar {
-  @apply rounded-full object-cover bg-[#111];
-}
-
-/* Loading States */
+/* ============ MISC ============ */
+.avatar { @apply rounded-full object-cover; background: rgba(183,164,134,0.08); }
 .skeleton {
-  @apply rounded-lg;
-  background: linear-gradient(90deg, #0A0A0A 25%, #111 50%, #0A0A0A 75%);
+  @apply rounded-xl;
+  background: linear-gradient(90deg, rgba(183,164,134,0.03) 25%, rgba(183,164,134,0.08) 50%, rgba(183,164,134,0.03) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
 }
-
-/* Modal Overlay */
-.modal-overlay {
-  @apply fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50;
-  animation: fadeIn 0.2s ease;
+.drop-zone {
+  @apply border-2 border-dashed rounded-2xl p-10 text-center transition-all duration-300 cursor-pointer;
+  border-color: rgba(183,164,134,0.15);
 }
-
-.modal-content {
-  @apply bg-[#111111] border border-white/10 rounded-2xl max-w-[90vw] max-h-[90vh] overflow-auto;
-  box-shadow: 0 24px 64px rgba(0,0,0,0.6);
-  animation: fadeUp 0.3s ease;
+.drop-zone:hover, .drop-zone.dragging {
+  border-color: #B7A486;
+  background: rgba(183,164,134,0.04);
 }
-
-/* Toast Notifications */
 .toast {
-  @apply fixed bottom-8 right-8 px-6 py-4 rounded-2xl bg-[#0A0A0A] border border-white/10 z-[100];
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  @apply fixed bottom-8 right-8 px-6 py-4 rounded-2xl z-[100];
+  background: rgba(17,17,17,0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(183,164,134,0.1);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
   animation: fadeUp 0.3s ease;
-}
-
-.toast-success {
-  @apply border-green-500/50;
-}
-
-.toast-error {
-  @apply border-red-500/50;
 }
 
 /* Responsive */
-@media (max-width: 768px) {
-  .hide-mobile {
-    display: none !important;
-  }
-}
-
-@media (min-width: 769px) {
-  .hide-desktop {
-    display: none !important;
-  }
-}
-
-/* Line Clamp */
+@media (max-width: 768px) { .hide-mobile { display: none !important; } }
+@media (min-width: 769px) { .hide-desktop { display: none !important; } }
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;

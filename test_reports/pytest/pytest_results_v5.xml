@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="7" skipped="0" tests="20" time="2.663" timestamp="2026-04-10T11:26:46.228384+00:00" hostname="agent-env-fe317095-acf7-44f1-a6ab-10aec32c53df"><testcase classname="backend.tests.test_fivesurface_v5.TestHealthAndBasics" name="test_health_endpoint" time="0.231" /><testcase classname="backend.tests.test_fivesurface_v5.TestHealthAndBasics" name="test_root_endpoint" time="0.131" /><testcase classname="backend.tests.test_fivesurface_v5.TestAuthRestrictions" name="test_converter_generate_without_auth_returns_401" time="0.191" /><testcase classname="backend.tests.test_fivesurface_v5.TestAuthRestrictions" name="test_converter_remaining_without_auth_works" time="0.125" /><testcase classname="backend.tests.test_fivesurface_v5.TestAuthRestrictions" name="test_forum_post_requires_premium" time="0.392" /><testcase classname="backend.tests.test_fivesurface_v5.TestAuthRestrictions" name="test_forum_post_works_for_premium" time="0.419" /><testcase classname="backend.tests.test_fivesurface_v5.TestConverterDailyLimit" name="test_daily_limit_is_15" time="0.097" /><testcase classname="backend.tests.test_fivesurface_v5.TestConverterWithAuth" name="test_converter_generate_dds_format" time="0.079" /><testcase classname="backend.tests.test_fivesurface_v5.TestConverterWithAuth" name="test_converter_parameters_accepted" time="0.091" /><testcase classname="backend.tests.test_fivesurface_v5.TestPartners" name="test_get_partners_public" time="0.143"><failure message="AssertionError: Expected 200, got 404&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:222: in test_get_partners_public
+    assert response.status_code == 200, f"Expected 200, got {response.status_code}"
+E   AssertionError: Expected 200, got 404
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestPartners" name="test_get_featured_partner" time="0.129" /><testcase classname="backend.tests.test_fivesurface_v5.TestPartners" name="test_admin_create_partner" time="0.042"><failure message="AssertionError: Expected 200, got 404: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:249: in test_admin_create_partner
+    assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+E   AssertionError: Expected 200, got 404: {"detail":"Not Found"}
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestPartners" name="test_admin_get_partners" time="0.038"><failure message="AssertionError: Expected 200, got 404&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:263: in test_admin_get_partners
+    assert response.status_code == 200, f"Expected 200, got {response.status_code}"
+E   AssertionError: Expected 200, got 404
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestPartners" name="test_admin_update_partner_toggle_active" time="0.039"><failure message="AssertionError: Expected 200, got 404: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:272: in test_admin_update_partner_toggle_active
+    self.test_admin_create_partner(admin_session)
+backend/tests/test_fivesurface_v5.py:249: in test_admin_create_partner
+    assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+E   AssertionError: Expected 200, got 404: {"detail":"Not Found"}
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestPartners" name="test_admin_delete_partner" time="0.040"><failure message="AssertionError: Expected 200, got 404: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:291: in test_admin_delete_partner
+    self.test_admin_create_partner(admin_session)
+backend/tests/test_fivesurface_v5.py:249: in test_admin_create_partner
+    assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+E   AssertionError: Expected 200, got 404: {"detail":"Not Found"}
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestAdminMappings" name="test_admin_get_mappings" time="0.050"><failure message="AssertionError: Expected 200, got 404&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:306: in test_admin_get_mappings
+    assert response.status_code == 200, f"Expected 200, got {response.status_code}"
+E   AssertionError: Expected 200, got 404
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestAdminMappings" name="test_admin_delete_mapping" time="0.084"><failure message="AssertionError: Expected 200, got 404: {&quot;detail&quot;:&quot;Not Found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_fivesurface_v5.py:330: in test_admin_delete_mapping
+    assert delete_response.status_code == 200, f"Expected 200, got {delete_response.status_code}: {delete_response.text}"
+E   AssertionError: Expected 200, got 404: {"detail":"Not Found"}
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_fivesurface_v5.TestNotifications" name="test_get_notifications" time="0.040" /><testcase classname="backend.tests.test_fivesurface_v5.TestNotifications" name="test_get_unread_count" time="0.044" /><testcase classname="backend.tests.test_fivesurface_v5.TestUIColors" name="test_badges_config" time="0.105" /></testsuite></testsuites>

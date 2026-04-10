@@ -1,236 +1,182 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import { useAuth } from '@/context/AuthContext';
-import { 
+import {
   Sparkles, Map, MessageSquare, FileImage, Users, Zap, Shield,
-  ArrowRight, Star, Crown, Quote, BadgeCheck
+  ArrowRight, Star, Crown, BadgeCheck, ExternalLink, Handshake
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/Icons';
 
+const API_URL = process.env.REACT_APP_BACKEND_URL;
+
 const FEATURES = [
-  {
-    icon: Map,
-    title: 'Explorer Los Santos',
-    description: 'Carte interactive avec tous les mappings de la communauté.'
-  },
-  {
-    icon: MessageSquare,
-    title: 'Forum Communautaire',
-    description: 'Partagez vos créations et échangez avec la communauté.'
-  },
-  {
-    icon: FileImage,
-    title: 'Convertisseur PBR',
-    description: 'Générez vos maps Normal, Specular, Roughness automatiquement.'
-  },
-  {
-    icon: Users,
-    title: 'Profils Premium',
-    description: 'Personnalisez votre profil avec badges et thèmes.'
-  }
+  { icon: Map, title: 'Explorer Los Santos', description: 'Carte interactive avec tous les mappings de la communaute.' },
+  { icon: FileImage, title: 'Convertisseur PBR', description: 'Generez vos maps Normal, Specular, Roughness en DDS.' },
+  { icon: MessageSquare, title: 'Forum Premium', description: 'Partagez vos creations avec la communaute FiveM.' },
+  { icon: Users, title: 'Partenaires', description: 'Decouvrez nos partenaires et leurs creations.' }
 ];
 
 const STATS = [
   { value: '10K+', label: 'Utilisateurs' },
   { value: '5K+', label: 'Mappings' },
-  { value: '1M+', label: 'Téléchargements' },
+  { value: '1M+', label: 'Exports' },
   { value: '99.9%', label: 'Uptime' }
 ];
 
 const TESTIMONIALS = [
-  {
-    name: 'Yuro',
-    handle: '@yuro_dev',
-    avatar: null,
-    verified: true,
-    premium: true,
-    text: 'FiveSurface a révolutionné ma façon de créer des mappings. Le convertisseur PBR me fait gagner des heures !',
-    role: 'Créateur FiveM'
-  },
-  {
-    name: 'MapMaster',
-    handle: '@mapmaster',
-    avatar: null,
-    verified: true,
-    premium: false,
-    text: 'La carte interactive est incroyable. Je peux enfin voir tous mes mappings d\'un coup d\'œil.',
-    role: 'Mappeur Senior'
-  },
-  {
-    name: 'ScriptKing',
-    handle: '@scriptking',
-    avatar: null,
-    verified: false,
-    premium: true,
-    text: 'Le forum est super actif et la communauté est vraiment bienveillante. Je recommande à 100% !',
-    role: 'Développeur FiveM'
-  },
-  {
-    name: 'TexturePro',
-    handle: '@texturepro',
-    avatar: null,
-    verified: true,
-    premium: true,
-    text: 'Enfin une plateforme qui comprend les besoins des créateurs FiveM. Interface magnifique et fonctionnalités au top.',
-    role: 'Designer 3D'
-  }
+  { name: 'Yuro', handle: '@yuro_dev', verified: true, premium: true, text: 'FiveSurface a revolutionne ma facon de creer des mappings. Le convertisseur PBR me fait gagner des heures !', role: 'Createur FiveM' },
+  { name: 'MapMaster', handle: '@mapmaster', verified: true, premium: false, text: 'La carte interactive est incroyable. Je peux enfin voir tous mes mappings d\'un coup d\'oeil.', role: 'Mappeur Senior' },
+  { name: 'ScriptKing', handle: '@scriptking', verified: false, premium: true, text: 'Le forum est super actif et la communaute est vraiment bienveillante. Je recommande a 100% !', role: 'Developpeur FiveM' },
+  { name: 'TexturePro', handle: '@texturepro', verified: true, premium: true, text: 'Enfin une plateforme qui comprend les besoins des createurs FiveM.', role: 'Designer 3D' }
 ];
 
 export default function HomePage() {
   const { isAuthenticated } = useAuth();
+  const [partners, setPartners] = useState([]);
+
+  useEffect(() => {
+    axios.get(`${API_URL}/api/partners`).then(r => setPartners(r.data)).catch(() => {});
+  }, []);
 
   return (
     <div className="min-h-screen">
-      {/* Hero Section */}
+      {/* Hero */}
       <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ 
-            backgroundImage: 'url(https://images.unsplash.com/photo-1760902419069-466f6f82c8b2?w=1920)',
-            opacity: 0.2
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/70 to-black" />
-        
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(183,164,134,0.06) 0%, transparent 70%)' }} />
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at 80% 80%, rgba(183,164,134,0.03) 0%, transparent 50%)' }} />
+
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto">
           <div className="animate-fade-up">
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#D4AF37]/10 border border-[#D4AF37]/20 rounded-full mb-8">
-              <Crown size={16} className="text-[#D4AF37]" />
-              <span className="text-[#D4AF37] text-sm font-medium">Plateforme Premium pour FiveM</span>
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full mb-8" style={{ background: 'rgba(183,164,134,0.08)', border: '1px solid rgba(183,164,134,0.12)' }}>
+              <Crown size={14} style={{ color: '#B7A486' }} />
+              <span className="text-sm font-medium" style={{ color: '#B7A486' }}>Plateforme Premium pour FiveM</span>
             </div>
-            
-            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight mb-6">
-              Créez. Partagez.
+
+            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight mb-6" style={{ color: '#FFE9C5' }}>
+              Creez. Partagez.
               <br />
-              <span className="text-[#D4AF37]">Explorez.</span>
+              <span style={{ color: '#B7A486' }}>Explorez.</span>
             </h1>
-            
-            <p className="text-xl text-gray-400 max-w-xl mx-auto mb-10">
-              La plateforme ultime pour les créateurs FiveM. Convertisseur de textures, 
-              mappings interactifs et communauté passionnée.
+
+            <p className="text-lg max-w-xl mx-auto mb-10" style={{ color: 'rgba(183,164,134,0.5)' }}>
+              La plateforme ultime pour les createurs FiveM. Convertisseur PBR,
+              mappings interactifs et communaute passionnee.
             </p>
-            
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {isAuthenticated ? (
                 <>
-                  <Link to="/explorer" className="btn-gold text-lg px-8 py-4" data-testid="hero-explore-btn">
-                    <Map size={20} />
-                    Explorer la carte
-                    <ArrowRight size={20} />
-                  </Link>
-                  <Link to="/converter" className="btn-secondary text-lg px-8 py-4" data-testid="hero-converter-btn">
-                    <FileImage size={20} />
-                    Convertisseur
-                  </Link>
+                  <Link to="/explorer" className="btn-gold text-base px-8 py-3.5" data-testid="hero-explore-btn"><Map size={18} /> Explorer la carte <ArrowRight size={18} /></Link>
+                  <Link to="/converter" className="btn-secondary text-base px-8 py-3.5" data-testid="hero-converter-btn"><FileImage size={18} /> Convertisseur</Link>
                 </>
               ) : (
                 <>
-                  <Link to="/register" className="btn-gold text-lg px-8 py-4" data-testid="hero-register-btn">
-                    Commencer gratuitement
-                    <ArrowRight size={20} />
-                  </Link>
-                  <Link to="/login" className="btn-secondary text-lg px-8 py-4" data-testid="hero-login-btn">
-                    Se connecter
-                  </Link>
+                  <Link to="/register" className="btn-gold text-base px-8 py-3.5" data-testid="hero-register-btn">Commencer gratuitement <ArrowRight size={18} /></Link>
+                  <Link to="/login" className="btn-secondary text-base px-8 py-3.5" data-testid="hero-login-btn">Se connecter</Link>
                 </>
               )}
             </div>
           </div>
         </div>
-        
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
-          <div className="w-6 h-10 border-2 border-white/20 rounded-full flex justify-center">
-            <div className="w-1.5 h-3 bg-[#D4AF37] rounded-full mt-2 animate-pulse" />
+
+        {/* Scroll indicator */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2">
+          <div className="w-5 h-8 rounded-full flex justify-center pt-1.5" style={{ border: '1px solid rgba(183,164,134,0.2)' }}>
+            <div className="w-1 h-2 rounded-full animate-float" style={{ background: '#B7A486' }} />
           </div>
         </div>
       </section>
 
       {/* Stats */}
-      <section className="py-16 border-y border-white/5">
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {STATS.map((stat, i) => (
-              <div key={i} className="text-center">
-                <div className="text-4xl font-bold text-[#D4AF37] mb-1">{stat.value}</div>
-                <div className="text-gray-500 text-sm">{stat.label}</div>
-              </div>
-            ))}
-          </div>
+      <section className="py-16 px-4">
+        <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
+          {STATS.map((s, i) => (
+            <div key={i} className="card p-6 text-center">
+              <div className="text-3xl font-bold mb-1" style={{ color: '#B7A486' }}>{s.value}</div>
+              <div className="text-xs" style={{ color: 'rgba(183,164,134,0.4)' }}>{s.label}</div>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Features */}
-      <section className="py-20">
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="text-center mb-14">
-            <h2 className="text-4xl font-bold tracking-tight mb-3">
-              Tout ce dont vous avez besoin
-            </h2>
-            <p className="text-gray-400 text-lg">
-              Des outils professionnels pour créer et partager
-            </p>
+      <section className="py-16 px-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold mb-3" style={{ color: '#FFE9C5' }}>Tout ce dont vous avez besoin</h2>
+            <p className="text-sm" style={{ color: 'rgba(183,164,134,0.4)' }}>Des outils puissants pour les createurs FiveM</p>
           </div>
-
-          <div className="grid md:grid-cols-2 gap-5">
-            {FEATURES.map((feature, i) => (
-              <div 
-                key={i}
-                className="card p-6 group cursor-pointer hover:border-[#D4AF37]/30"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/10 flex items-center justify-center group-hover:bg-[#D4AF37]/20 transition-colors">
-                    <feature.icon size={24} className="text-[#D4AF37]" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold mb-1">{feature.title}</h3>
-                    <p className="text-gray-400 text-sm">{feature.description}</p>
-                  </div>
+          <div className="grid md:grid-cols-2 gap-4">
+            {FEATURES.map((f, i) => (
+              <div key={i} className="card p-6 group" style={{ animationDelay: `${i * 0.1}s` }}>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ background: 'rgba(183,164,134,0.08)' }}>
+                  <f.icon size={20} style={{ color: '#B7A486' }} />
                 </div>
+                <h3 className="font-semibold mb-2" style={{ color: '#FFE9C5' }}>{f.title}</h3>
+                <p className="text-sm" style={{ color: 'rgba(183,164,134,0.4)' }}>{f.description}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="py-20 bg-[#0A0A0A]">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="text-center mb-14">
-            <h2 className="text-4xl font-bold tracking-tight mb-3">
-              Ce qu'ils en pensent
-            </h2>
-            <p className="text-gray-400 text-lg">
-              Rejoignez des milliers de créateurs satisfaits
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-5">
-            {TESTIMONIALS.map((testimonial, i) => (
-              <div 
-                key={i}
-                className="card p-6 relative"
-              >
-                <Quote size={40} className="absolute top-4 right-4 text-[#D4AF37]/10" />
-                
-                <div className="flex items-center gap-3 mb-4">
-                  <Avatar name={testimonial.name} size={44} />
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-semibold">{testimonial.name}</span>
-                      {testimonial.verified && <BadgeCheck size={16} className="text-blue-400" />}
-                      {testimonial.premium && <Crown size={16} className="text-[#D4AF37]" />}
+      {/* Partners */}
+      {partners.length > 0 && (
+        <section className="py-16 px-4" data-testid="partners-section">
+          <div className="max-w-4xl mx-auto">
+            <div className="text-center mb-12">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full mb-4" style={{ background: 'rgba(183,164,134,0.08)', border: '1px solid rgba(183,164,134,0.12)' }}>
+                <Handshake size={14} style={{ color: '#B7A486' }} />
+                <span className="text-xs font-medium" style={{ color: '#B7A486' }}>Partenaires</span>
+              </div>
+              <h2 className="text-3xl font-bold mb-3" style={{ color: '#FFE9C5' }}>Nos partenaires</h2>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {partners.map((p, i) => (
+                <div key={p.id} className="card overflow-hidden group animate-fade-up" style={{ animationDelay: `${i * 0.1}s` }} data-testid={`partner-card-${p.id}`}>
+                  {p.image_url && (
+                    <div className="h-36 overflow-hidden">
+                      <img src={p.image_url} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     </div>
-                    <div className="text-sm text-gray-500">{testimonial.role}</div>
+                  )}
+                  <div className="p-5">
+                    <h3 className="font-semibold mb-1" style={{ color: '#FFE9C5' }}>{p.name}</h3>
+                    <p className="text-xs mb-3 line-clamp-2" style={{ color: 'rgba(183,164,134,0.4)' }}>{p.description}</p>
+                    {p.link && (
+                      <a href={p.link} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs py-1.5 px-3 w-full justify-center">
+                        <ExternalLink size={12} /> Decouvrir
+                      </a>
+                    )}
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
-                <p className="text-gray-300 mb-4">"{testimonial.text}"</p>
-
-                <div className="flex gap-0.5">
-                  {[...Array(5)].map((_, j) => (
-                    <Star key={j} size={14} fill="#D4AF37" className="text-[#D4AF37]" />
-                  ))}
+      {/* Testimonials */}
+      <section className="py-16 px-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold mb-3" style={{ color: '#FFE9C5' }}>La communaute en parle</h2>
+          </div>
+          <div className="grid md:grid-cols-2 gap-4">
+            {TESTIMONIALS.map((t, i) => (
+              <div key={i} className="card p-5">
+                <div className="flex items-center gap-3 mb-3">
+                  <Avatar name={t.name} size={36} />
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-sm" style={{ color: '#FFE9C5' }}>{t.name}</span>
+                      {t.verified && <BadgeCheck size={13} className="text-blue-400" />}
+                      {t.premium && <Crown size={13} style={{ color: '#B7A486' }} />}
+                    </div>
+                    <span className="text-xs" style={{ color: 'rgba(183,164,134,0.3)' }}>{t.role}</span>
+                  </div>
                 </div>
+                <p className="text-sm" style={{ color: 'rgba(183,164,134,0.5)' }}>"{t.text}"</p>
               </div>
             ))}
           </div>
@@ -238,49 +184,27 @@ export default function HomePage() {
       </section>
 
       {/* CTA */}
-      <section className="py-20">
-        <div className="max-w-3xl mx-auto px-4 text-center">
-          <div className="inline-flex items-center gap-1 mb-6">
-            {[...Array(5)].map((_, i) => (
-              <Star key={i} size={20} fill="#D4AF37" className="text-[#D4AF37]" />
-            ))}
-          </div>
-          
-          <h2 className="text-4xl font-bold tracking-tight mb-4">
-            Prêt à commencer ?
-          </h2>
-          <p className="text-xl text-gray-400 mb-8">
-            Rejoignez plus de 10 000 créateurs FiveM dès aujourd'hui
-          </p>
-          
-          {!isAuthenticated && (
-            <Link to="/register" className="btn-gold text-lg px-10 py-4" data-testid="cta-register-btn">
-              Créer mon compte gratuit
-              <ArrowRight size={20} />
+      <section className="py-20 px-4">
+        <div className="max-w-xl mx-auto text-center">
+          <div className="card p-10 animate-glow">
+            <Sparkles size={32} className="mx-auto mb-4" style={{ color: '#B7A486' }} />
+            <h2 className="text-2xl font-bold mb-3" style={{ color: '#FFE9C5' }}>Pret a creer ?</h2>
+            <p className="text-sm mb-6" style={{ color: 'rgba(183,164,134,0.4)' }}>Rejoignez la communaute FiveM la plus avancee.</p>
+            <Link to={isAuthenticated ? '/converter' : '/register'} className="btn-gold text-base px-8 py-3">
+              {isAuthenticated ? 'Convertir une texture' : 'Rejoindre FiveSurface'} <ArrowRight size={18} />
             </Link>
-          )}
+          </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="py-10 border-t border-white/5">
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-[#D4AF37] font-bold text-lg">
-              <Sparkles size={22} />
-              FiveSurface
-            </div>
-            
-            <div className="flex items-center gap-6 text-gray-500 text-sm">
-              <Link to="/explorer" className="hover:text-white transition-colors">Explorer</Link>
-              <Link to="/forum" className="hover:text-white transition-colors">Forum</Link>
-              <Link to="/converter" className="hover:text-white transition-colors">Convertisseur</Link>
-            </div>
-            
-            <div className="text-gray-600 text-sm">
-              © 2025 FiveSurface
-            </div>
+      <footer className="py-8 px-4 border-t" style={{ borderColor: 'rgba(183,164,134,0.06)' }}>
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2" style={{ color: '#B7A486' }}>
+            <Sparkles size={16} />
+            <span className="text-sm font-medium">FiveSurface</span>
           </div>
+          <span className="text-xs" style={{ color: 'rgba(183,164,134,0.3)' }}>2026 FiveSurface. Tous droits reserves.</span>
         </div>
       </footer>
     </div>

@@ -72,7 +72,7 @@ function Modal({ open, onClose, children }) {
 }
 
 export default function ForumPage() {
-  const { user, isAuthenticated, isAdmin } = useAuth();
+  const { user, isAuthenticated, isAdmin, isPremium } = useAuth();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -210,23 +210,23 @@ export default function ForumPage() {
     <div className="min-h-screen" data-testid="forum-page">
       <div className="max-w-2xl mx-auto">
         {/* Search Bar */}
-        <div className="sticky top-16 z-20 p-4 bg-[#050505]/90 backdrop-blur-xl border-b border-white/[0.08]">
+        <div className="sticky top-14 z-20 p-4" style={{ background: 'rgba(10,10,10,0.85)', backdropFilter: 'blur(40px)', borderBottom: '1px solid rgba(183,164,134,0.06)' }}>
           <div className="relative">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A1A1AA]" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'rgba(183,164,134,0.3)' }} />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher dans le forum..."
-              className="w-full pl-11 pr-4 py-2.5 bg-white/5 border border-white/[0.08] rounded-lg text-sm"
+              placeholder="Rechercher..."
+              className="w-full pl-10"
               data-testid="forum-search"
             />
           </div>
         </div>
 
         {/* Compose Box */}
-        {isAuthenticated && (
-          <div className="p-4 border-b border-white/[0.08]">
+        {isAuthenticated && (isPremium || isAdmin) ? (
+          <div className="p-4 border-b" style={{ borderColor: 'rgba(183,164,134,0.06)' }}>
             <div className="flex gap-3">
               <Avatar src={user?.avatar} name={user?.name} size={40} />
               <div className="flex-1">
@@ -234,17 +234,18 @@ export default function ForumPage() {
                   value={newPostContent}
                   onChange={(e) => setNewPostContent(e.target.value)}
                   placeholder="Quoi de neuf ?"
-                  className="w-full bg-transparent border-none resize-none text-base placeholder:text-[#A1A1AA]/50 focus:ring-0 min-h-[70px] p-0"
+                  className="w-full bg-transparent border-none resize-none text-base focus:ring-0 min-h-[70px] p-0"
+                  style={{ color: '#FFE9C5' }}
                   data-testid="post-compose"
                 />
-                <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
-                  <button className="p-2 hover:bg-white/5 rounded-lg transition-colors text-[#10b981]">
+                <div className="flex items-center justify-between pt-3 border-t" style={{ borderColor: 'rgba(183,164,134,0.06)' }}>
+                  <button className="p-2 rounded-lg transition-colors" style={{ color: '#B7A486' }}>
                     <Image size={18} />
                   </button>
                   <button
                     onClick={handleCreatePost}
                     disabled={!newPostContent.trim() || posting}
-                    className="px-5 py-2 rounded-lg font-medium text-sm bg-[#10b981] text-black hover:bg-[#0ea472] disabled:opacity-40 transition-all flex items-center gap-2"
+                    className="btn-gold text-sm py-2 px-5"
                     data-testid="post-submit"
                   >
                     {posting ? <Loader2 size={14} className="animate-spin" /> : 'Publier'}
@@ -253,22 +254,28 @@ export default function ForumPage() {
               </div>
             </div>
           </div>
-        )}
+        ) : isAuthenticated && !isPremium ? (
+          <div className="p-4 border-b text-center" style={{ borderColor: 'rgba(183,164,134,0.06)' }}>
+            <div className="flex items-center justify-center gap-2 py-3 text-sm" style={{ color: 'rgba(183,164,134,0.4)' }}>
+              <Crown size={16} style={{ color: '#B7A486' }} />
+              <span>Passez <strong style={{ color: '#B7A486' }}>Premium</strong> pour publier sur le forum</span>
+            </div>
+          </div>
+        ) : null}
 
         {/* Tabs */}
-        <div className="flex border-b border-white/[0.08]">
+        <div className="flex border-b" style={{ borderColor: 'rgba(183,164,134,0.06)' }}>
           {['pour-toi', 'suivis', 'top'].map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-3.5 text-center text-sm font-medium transition-colors relative ${
-                activeTab === tab ? 'text-white' : 'text-[#A1A1AA] hover:text-white'
-              }`}
+              className={`flex-1 py-3 text-center text-sm font-medium transition-colors relative`}
+              style={{ color: activeTab === tab ? '#FFE9C5' : 'rgba(183,164,134,0.4)' }}
               data-testid={`tab-${tab}`}
             >
               {tab === 'pour-toi' ? 'Pour toi' : tab === 'suivis' ? 'Suivis' : 'Top'}
               {activeTab === tab && (
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-0.5 bg-[#10b981] rounded-full" />
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-0.5 rounded-full" style={{ background: '#B7A486' }} />
               )}
             </button>
           ))}
