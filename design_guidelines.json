@@ -1,90 +1,102 @@
 {
   "theme": "dark",
-  "archetype": "Archetype 5 (Jewel & Luxury) mixed with Apple Minimalism",
+  "archetype": "Archetype 5 (Jewel & Luxury)",
+  "vibe": "Cinematic, moody, expensive feel. 'The Elite Creator's Studio'",
   "colors": {
-    "background": "#000000",
-    "surface": "#0A0A0A",
-    "surface_secondary": "#111111",
+    "background": "#050505",
+    "surface": "#111111",
+    "surface_glass": "rgba(17, 17, 17, 0.6)",
+    "border": "rgba(255, 255, 255, 0.08)",
     "primary": "#D4AF37",
-    "primary_hover": "#F0C84A",
-    "text_main": "#FFFFFF",
-    "text_muted": "#A1A1AA",
-    "border": "rgba(255, 255, 255, 0.1)",
-    "glass_bg": "rgba(255, 255, 255, 0.03)"
+    "primary_hover": "#E5C259",
+    "accent": "#FF6B00",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#A1A1AA"
   },
   "typography": {
-    "heading_font": "Manrope",
-    "body_font": "Inter",
-    "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tighter font-medium",
-    "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-medium",
-    "h3": "text-xl sm:text-2xl tracking-tight font-medium",
-    "body": "text-base leading-relaxed",
-    "small": "text-sm text-gray-400"
+    "font_family_heading": "\"Outfit\", sans-serif",
+    "font_family_body": "\"Manrope\", sans-serif",
+    "h1": "text-5xl sm:text-6xl font-bold tracking-tighter",
+    "h2": "text-3xl sm:text-4xl font-semibold tracking-tight",
+    "h3": "text-xl sm:text-2xl font-medium",
+    "body": "text-base leading-relaxed text-[#A1A1AA]",
+    "label": "text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37]"
   },
-  "ui_elements": {
-    "buttons": {
-      "style": "organic",
-      "radius": "rounded-full",
-      "primary": "bg-[#D4AF37] text-black hover:bg-[#F0C84A] transition-transform hover:scale-105 active:scale-95 font-medium px-6 py-2.5",
-      "secondary": "bg-white/5 text-white hover:bg-white/10 border border-white/10 transition-colors rounded-full px-6 py-2.5",
-      "glass": "backdrop-blur-xl bg-white/5 border border-white/10 text-white hover:bg-white/10"
-    },
+  "spacing_and_layout": {
+    "container_padding": "p-8 sm:p-12 md:p-16",
+    "gap_large": "gap-12 md:gap-24",
+    "gap_medium": "gap-6 md:gap-8",
+    "grid_bento": "grid grid-cols-1 md:grid-cols-12 gap-8",
+    "grid_dashboard": "grid grid-cols-1 md:grid-cols-4 gap-6"
+  },
+  "components": {
     "cards": {
-      "radius": "rounded-2xl",
-      "bg": "bg-[#0A0A0A]",
-      "border": "border border-white/5",
-      "shadow": "shadow-[0_8px_32px_rgba(0,0,0,0.4)]",
-      "hover": "hover:border-white/15 transition-colors"
+      "style": "glassmorphism",
+      "classes": "bg-white/5 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-[0_16px_48px_rgba(212,175,55,0.08)]",
+      "internal_padding": "p-8"
+    },
+    "buttons": {
+      "primary": "bg-[#D4AF37] text-black font-semibold rounded-lg px-6 py-3 hover:bg-[#E5C259] transition-colors focus:ring-2 focus:ring-[#D4AF37] focus:ring-offset-2 focus:ring-offset-[#050505]",
+      "secondary": "bg-white/5 text-white border border-white/10 rounded-lg px-6 py-3 hover:bg-white/10 transition-colors focus:ring-2 focus:ring-white/20",
+      "ghost": "text-white/70 hover:text-white hover:bg-white/5 rounded-lg px-4 py-2 transition-colors"
+    },
+    "header": {
+      "style": "sticky top-0 z-50 bg-[#050505]/80 backdrop-blur-xl border-b border-white/10"
     },
     "inputs": {
-      "radius": "rounded-2xl",
-      "bg": "bg-[#0A0A0A] border-white/10 text-white focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37]"
-    },
-    "glassmorphism": {
-      "nav": "backdrop-blur-2xl bg-black/60 border-b border-white/5",
-      "modal": "backdrop-blur-3xl bg-[#050505]/80 border border-white/10 rounded-3xl"
+      "style": "bg-white/5 border border-white/10 rounded-lg focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] text-white transition-all placeholder:text-white/30"
     }
   },
-  "icons": {
-    "library": "lucide-react",
-    "rule": "Replace all emojis with sleek, monochrome or gold lucide-react icons. Emojis are strictly forbidden to maintain the Apple-minimalist luxury vibe."
-  },
-  "layout_strategies": {
-    "general": "Generous spacing. Use p-8 or p-12 inside containers. Margins should breathe.",
-    "landing": "Bento Grid (Mode A: Tetris) for features. Large typography. High contrast. Center-aligned hero with full-bleed background and dark overlay.",
-    "forum": "Twitter-like 3-column layout. Left sidebar (Nav), Middle (Feed, max-w-2xl), Right (Trending/Badges). Seamless scrolling, hidden scrollbars.",
-    "explorer": "Full-height Map view (Mode B: Control Room grid overlaid). Floating glassmorphism search/filter panels over the map.",
-    "converter": "Massive dashed drag-and-drop zone. Centered, minimal. Organic animations when file is hovering.",
-    "profile": "Large hero banner. Overlapping avatar (rounded-full, border-4 border-black). Bento layout for user stats and badges."
+  "animations": {
+    "hover_state": "transition-all duration-300 ease-out",
+    "list_stagger": "framer-motion staggered children entrance",
+    "tracing_beam": "use for feature grids or converter container borders to signify active processing"
   },
   "media": {
     "hero_background": {
-      "url": "https://images.unsplash.com/photo-1760902419069-466f6f82c8b2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwyfHxkYXJrJTIwbHV4dXJ5JTIwbWluaW1hbGlzdCUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzc1ODEyNzE0fDA&ixlib=rb-4.1.0&q=85",
-      "description": "Geometric gold starburst on dark background. Use for Landing Page hero background."
+      "url": "https://images.unsplash.com/photo-1688675109764-b7799e7131c7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTZ8MHwxfHNlYXJjaHwyfHxkYXJrJTIwY2luZW1hdGljJTIwZ29sZHxlbnwwfHx8fDE3NzU4MTY5NjN8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract cinematic background for hero section"
     },
-    "map_aerial": {
-      "url": "https://images.unsplash.com/photo-1611776422230-4938ca643524?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwyfHxsb3MlMjBhbmdlbGVzJTIwbmlnaHQlMjBjaXR5JTIwYWVyaWFsfGVufDB8fHx8MTc3NTgxMjcwNHww&ixlib=rb-4.1.0&q=85",
-      "description": "Aerial view of city buildings at night. Use as placeholder for the Los Santos interactive map background."
+    "textures_preview": {
+      "url": "https://images.unsplash.com/photo-1716253014469-216616a17387?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwxfHxwcmVtaXVtJTIwbW9kZXJuJTIwdGV4dHVyZSUyMHN1cmZhY2UlMjBtYWNyb3xlbnwwfHx8fDE3NzU4MTY5NTF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Premium texture surface for Converter preview"
     },
-    "profile_banner": {
-      "url": "https://images.unsplash.com/photo-1771226281605-f1e505ade901?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHw0fHxkYXJrJTIwbHV4dXJ5JTIwbWluaW1hbGlzdCUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzc1ODEyNzE0fDA&ixlib=rb-4.1.0&q=85",
-      "description": "Abstract dark geometric pattern with golden accents. Use for user profile banners."
+    "explorer_map": {
+      "url": "https://images.unsplash.com/photo-1690473252779-24d7e8f03e2d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwzfHxkYXJrJTIwbW9kZXJuJTIwY2l0eSUyMG1hcHxlbnwwfHx8fDE3NzU4MTY5NjN8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Dark modern city map aerial view for Explorer background"
     },
-    "converter_setup": {
-      "url": "https://images.unsplash.com/photo-1631914730601-6295d106b459?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwyfHxjbGVhbiUyMGRhcmslMjBnYW1pbmclMjBzZXR1cHxlbnwwfHx8fDE3NzU4MTI3MTR8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Clean dark gaming setup. Use as a background visual or side-image in the Studio/Converter page."
+    "avatars": [
+      "https://images.unsplash.com/photo-1704726135027-9c6f034cfa41?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHwxfHx1c2VyJTIwYXZhdGFyJTIwcHJvZmlsZSUyMHBvcnRyYWl0fGVufDB8fHx8MTc3NTgxNjk2M3ww&ixlib=rb-4.1.0&q=85",
+      "https://images.unsplash.com/photo-1639149888905-fb39731f2e6c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHwyfHx1c2VyJTIwYXZhdGFyJTIwcHJvZmlsZSUyMHBvcnRyYWl0fGVufDB8fHx8MTc3NTgxNjk2M3ww&ixlib=rb-4.1.0&q=85",
+      "https://images.pexels.com/photos/60778/pexels-photo-60778.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    ]
+  },
+  "specific_pages": {
+    "home": {
+      "layout": "Bento Grid (Mode A)",
+      "instructions": "Use heavy asymmetrical grids. Deep black backgrounds. The hero image should have a heavy black gradient overlay (bg-black/70 to transparent) so the text pops. No generic centering; use strong left-alignment to create tension. Include animated 'marquee' for feature or stat tickers."
+    },
+    "converter": {
+      "layout": "Control Room Grid (Mode B)",
+      "instructions": "Highly functional, pure black surfaces with 1px border-white/10. Use 'Neumorphism' clay touches specifically for drag-and-drop dropzones. Use Shadcn components for selects and parameter settings, heavily customizing them to remove the 'Vercel' look."
+    },
+    "explorer": {
+      "instructions": "Full bleed layout. The map image is the hero. Use a floating glassmorphic sidebar (bg-[#111111]/80 backdrop-blur-2xl) for navigation/pins. Let the content overlay the map cleanly."
+    },
+    "forum": {
+      "instructions": "Swiss brutalist approach. Single column or classic 2-column feed. Avoid boxing everything into cards. Use pure horizontal borders (border-b border-white/10) to separate posts. Extreme minimalism to focus on creator content."
+    },
+    "profile": {
+      "instructions": "Cinematic header banner with avatar overlapping. Use 'Tracing Beam' style for highlighting the user's best mappings or textures."
+    },
+    "admin": {
+      "layout": "Control Room Grid",
+      "instructions": "Use flat solid surfaces instead of glass to maintain data clarity. Tight density. Vibrant status indicators (red/amber/green) must pop against the deep black background."
     }
   },
-  "instructions_to_main_agent": [
-    "Strictly follow the 'Apple Minimalist' + 'Dark Luxury' theme. Do not use generic bright blue or purple. The primary accent is Gold (#D4AF37).",
-    "Do NOT use emojis anywhere in the app. Use lucide-react icons instead.",
-    "Ensure all buttons are 'organic' (rounded-full) with scale animations on hover and tap.",
-    "For the Forum: implement a Twitter-like feed with glassmorphism sticky headers and a dedicated central column.",
-    "For the Map Explorer: create a full viewport layout where the map takes the background and UI elements float over it with backdrop-blur.",
-    "Add 'data-testid' to all interactive elements for robust testing.",
-    "Use Manrope for all headings with tight tracking, and Inter for body text.",
-    "Do not use Shadcn default gray borders; always tint them with white/5 or white/10 for the dark mode glass effect.",
-    "For the Converter: Build a sleek, massive drag-and-drop zone using a dashed border tinted with gold on hover.",
-    "For Auth: Include OAuth buttons (Google, GitHub, Discord) styled minimally with border-white/10."
-  ]
+  "accessibility_and_testing": {
+    "testing_attributes": "All interactive elements MUST include data-testid attributes (e.g., data-testid='convert-texture-button', data-testid='login-submit')",
+    "contrast": "Ensure gold and white text against black meets WCAG AA 4.5:1 ratio. Provide active/focus states for all inputs."
+  },
+  "icon_library": "@phosphor-icons/react"
 }
