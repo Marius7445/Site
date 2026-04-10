@@ -1,5 +1,21 @@
 # FiveSurface - Platform Requirements Document
 
+## Latest Update: January 2026
+
+### Recent Changes:
+- ✅ Convertisseur mis à jour avec toutes les maps PBR (Diffuse, Normal, Specular, Roughness, AO, Metallic, Emissive, Height)
+- ✅ Page Studio supprimée
+- ✅ Forum simplifié avec barre de recherche uniquement
+- ✅ Reposts/Likes/Bookmarks fonctionnels
+- ✅ Menus déroulants custom (notifications, profil utilisateur, catégories)
+- ✅ Placement de pin par clic souris sur la carte
+- ✅ Avis factices ajoutés en bas de l'accueil
+- ✅ UI style Apple améliorée
+- ✅ Export HTML/CSS/JS disponible en ZIP
+
+### Download ZIP:
+Le fichier HTML/CSS/JS est disponible à: `/FiveSurface_HTML_CSS_JS.zip`
+
 ## Original Problem Statement
 Plateforme de création et partage d'assets pour FiveM (modding GTA V) avec:
 - Carte interactive de Los Santos avec pins pour les mappings

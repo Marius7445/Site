@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FiveSurface - Plateforme Premium pour FiveM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header" id="header">
+        <div class="header-container">
+            <a href="index.html" class="logo">
+                <i class="fas fa-sparkles"></i>
+                <span>FiveSurface</span>
+            </a>
+            
+            <nav class="nav" id="nav">
+                <a href="index.html" class="nav-link active">
+                    <i class="fas fa-home"></i>
+                    Accueil
+                </a>
+                <a href="explorer.html" class="nav-link">
+                    <i class="fas fa-compass"></i>
+                    Explorer
+                </a>
+                <a href="forum.html" class="nav-link">
+                    <i class="fas fa-comments"></i>
+                    Forum
+                </a>
+                <a href="converter.html" class="nav-link">
+                    <i class="fas fa-image"></i>
+                    Convertisseur
+                </a>
+            </nav>
+            
+            <div class="header-actions">
+                <button class="btn-notifications" id="notifBtn">
+                    <i class="fas fa-bell"></i>
+                    <span class="notif-badge">4</span>
+                </button>
+                <div class="dropdown" id="notifDropdown">
+                    <div class="dropdown-header">Notifications</div>
+                    <div class="dropdown-content">
+                        <div class="notif-item">
+                            <div class="notif-icon like"><i class="fas fa-heart"></i></div>
+                            <div class="notif-text"><strong>MapMaster</strong> a aimé votre mapping<br><span class="notif-time">2m</span></div>
+                        </div>
+                        <div class="notif-item">
+                            <div class="notif-icon follow"><i class="fas fa-user"></i></div>
+                            <div class="notif-text"><strong>ScriptPro</strong> vous suit maintenant<br><span class="notif-time">15m</span></div>
+                        </div>
+                        <div class="notif-item">
+                            <div class="notif-icon mention"><i class="fas fa-at"></i></div>
+                            <div class="notif-text"><strong>TextureKing</strong> vous a mentionné<br><span class="notif-time">1h</span></div>
+                        </div>
+                        <div class="notif-item">
+                            <div class="notif-icon reply"><i class="fas fa-reply"></i></div>
+                            <div class="notif-text"><strong>DevMaster</strong> a répondu à votre post<br><span class="notif-time">3h</span></div>
+                        </div>
+                    </div>
+                    <div class="dropdown-footer">Tout marquer comme lu</div>
+                </div>
+                
+                <div class="user-menu" id="userMenu">
+                    <div class="avatar">A</div>
+                    <span class="user-name">Admin <i class="fas fa-crown" style="color: #D4AF37;"></i></span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="dropdown" id="userDropdown">
+                    <div class="dropdown-header">
+                        <strong>Admin</strong><br>
+                        <span style="color: #71717A;">@admin</span>
+                    </div>
+                    <div class="dropdown-content">
+                        <a href="profile.html" class="dropdown-item">
+                            <i class="fas fa-user"></i> Mon profil
+                        </a>
+                        <a href="admin.html" class="dropdown-item" style="color: #F87171;">
+                            <i class="fas fa-shield-alt"></i> Panel Admin
+                        </a>
+                    </div>
+                    <div class="dropdown-footer">
+                        <a href="#" class="dropdown-item" style="color: #71717A;">
+                            <i class="fas fa-sign-out-alt"></i> Déconnexion
+                        </a>
+                    </div>
+                </div>
+                
+                <button class="mobile-menu-btn" id="mobileMenuBtn">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-bg"></div>
+        <div class="hero-content">
+            <div class="hero-badge">
+                <i class="fas fa-crown"></i>
+                Plateforme Premium pour FiveM
+            </div>
+            <h1 class="hero-title">
+                Créez. Partagez.<br>
+                <span class="gold">Explorez.</span>
+            </h1>
+            <p class="hero-desc">
+                La plateforme ultime pour les créateurs FiveM. Convertisseur de textures, 
+                mappings interactifs et communauté passionnée.
+            </p>
+            <div class="hero-actions">
+                <a href="explorer.html" class="btn-gold">
+                    <i class="fas fa-compass"></i>
+                    Explorer la carte
+                    <i class="fas fa-arrow-right"></i>
+                </a>
+                <a href="converter.html" class="btn-secondary">
+                    <i class="fas fa-image"></i>
+                    Convertisseur
+                </a>
+            </div>
+        </div>
+        <div class="scroll-indicator">
+            <div class="scroll-dot"></div>
+        </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section class="stats">
+        <div class="stats-container">
+            <div class="stat-item">
+                <div class="stat-value">10K+</div>
+                <div class="stat-label">Utilisateurs</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">5K+</div>
+                <div class="stat-label">Mappings</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">1M+</div>
+                <div class="stat-label">Téléchargements</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">99.9%</div>
+                <div class="stat-label">Uptime</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features">
+        <div class="section-container">
+            <div class="section-header">
+                <h2>Tout ce dont vous avez besoin</h2>
+                <p>Des outils professionnels pour créer et partager</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-map"></i>
+                    </div>
+                    <div class="feature-content">
+                        <h3>Explorer Los Santos</h3>
+                        <p>Carte interactive avec tous les mappings de la communauté.</p>
+                    </div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-comments"></i>
+                    </div>
+                    <div class="feature-content">
+                        <h3>Forum Communautaire</h3>
+                        <p>Partagez vos créations et échangez avec la communauté.</p>
+                    </div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-image"></i>
+                    </div>
+                    <div class="feature-content">
+                        <h3>Convertisseur PBR</h3>
+                        <p>Générez vos maps Normal, Specular, Roughness automatiquement.</p>
+                    </div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="feature-content">
+                        <h3>Profils Premium</h3>
+                        <p>Personnalisez votre profil avec badges et thèmes.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials Section -->
+    <section class="testimonials">
+        <div class="section-container">
+            <div class="section-header">
+                <h2>Ce qu'ils en pensent</h2>
+                <p>Rejoignez des milliers de créateurs satisfaits</p>
+            </div>
+            <div class="testimonials-grid">
+                <div class="testimonial-card">
+                    <i class="fas fa-quote-right quote-icon"></i>
+                    <div class="testimonial-header">
+                        <div class="avatar">Y</div>
+                        <div class="testimonial-author">
+                            <span class="author-name">
+                                Yuro 
+                                <i class="fas fa-badge-check" style="color: #60A5FA;"></i>
+                                <i class="fas fa-crown" style="color: #D4AF37;"></i>
+                            </span>
+                            <span class="author-role">Créateur FiveM</span>
+                        </div>
+                    </div>
+                    <p class="testimonial-text">"FiveSurface a révolutionné ma façon de créer des mappings. Le convertisseur PBR me fait gagner des heures !"</p>
+                    <div class="testimonial-stars">
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                    </div>
+                </div>
+                <div class="testimonial-card">
+                    <i class="fas fa-quote-right quote-icon"></i>
+                    <div class="testimonial-header">
+                        <div class="avatar" style="background: #3B82F6;">M</div>
+                        <div class="testimonial-author">
+                            <span class="author-name">
+                                MapMaster 
+                                <i class="fas fa-badge-check" style="color: #60A5FA;"></i>
+                            </span>
+                            <span class="author-role">Mappeur Senior</span>
+                        </div>
+                    </div>
+                    <p class="testimonial-text">"La carte interactive est incroyable. Je peux enfin voir tous mes mappings d'un coup d'œil."</p>
+                    <div class="testimonial-stars">
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                    </div>
+                </div>
+                <div class="testimonial-card">
+                    <i class="fas fa-quote-right quote-icon"></i>
+                    <div class="testimonial-header">
+                        <div class="avatar" style="background: #10B981;">S</div>
+                        <div class="testimonial-author">
+                            <span class="author-name">
+                                ScriptKing 
+                                <i class="fas fa-crown" style="color: #D4AF37;"></i>
+                            </span>
+                            <span class="author-role">Développeur FiveM</span>
+                        </div>
+                    </div>
+                    <p class="testimonial-text">"Le forum est super actif et la communauté est vraiment bienveillante. Je recommande à 100% !"</p>
+                    <div class="testimonial-stars">
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                    </div>
+                </div>
+                <div class="testimonial-card">
+                    <i class="fas fa-quote-right quote-icon"></i>
+                    <div class="testimonial-header">
+                        <div class="avatar" style="background: #8B5CF6;">T</div>
+                        <div class="testimonial-author">
+                            <span class="author-name">
+                                TexturePro 
+                                <i class="fas fa-badge-check" style="color: #60A5FA;"></i>
+                                <i class="fas fa-crown" style="color: #D4AF37;"></i>
+                            </span>
+                            <span class="author-role">Designer 3D</span>
+                        </div>
+                    </div>
+                    <p class="testimonial-text">"Enfin une plateforme qui comprend les besoins des créateurs FiveM. Interface magnifique et fonctionnalités au top."</p>
+                    <div class="testimonial-stars">
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                        <i class="fas fa-star"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta">
+        <div class="section-container">
+            <div class="cta-stars">
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+            </div>
+            <h2>Prêt à commencer ?</h2>
+            <p>Rejoignez plus de 10 000 créateurs FiveM dès aujourd'hui</p>
+            <a href="login.html" class="btn-gold btn-lg">
+                Créer mon compte gratuit
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <a href="index.html" class="logo">
+                <i class="fas fa-sparkles"></i>
+                FiveSurface
+            </a>
+            <nav class="footer-nav">
+                <a href="explorer.html">Explorer</a>
+                <a href="forum.html">Forum</a>
+                <a href="converter.html">Convertisseur</a>
+            </nav>
+            <div class="footer-copy">© 2025 FiveSurface</div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>

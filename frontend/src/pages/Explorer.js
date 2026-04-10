@@ -3,17 +3,15 @@ import axios from 'axios';
 import { useAuth } from '@/context/AuthContext';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { 
-  Search, Filter, Grid, List, MapPin, ZoomIn, ZoomOut, Maximize2,
-  Plus, ChevronDown, X, Heart, User, Loader2, AlertCircle, Crown,
-  Building, Car, Trees, Landmark, Store, Home as HomeIcon
+  Search, Filter, Grid, MapPin, ZoomIn, ZoomOut, Maximize2,
+  Plus, X, Heart, User, Loader2, Crown, Play, ExternalLink,
+  Building, Car, Trees, Landmark, Store, Home as HomeIcon, ChevronDown
 } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
-// Los Santos Map Image
 const LOS_SANTOS_MAP = 'https://customer-assets.emergentagent.com/job_bc60e1d0-9d97-43b2-841b-9ca62ba1f6c7/artifacts/m0qhtjwq_los_santos_map.png';
 
-// Categories with icons
 const CATEGORIES = [
   { id: 'all', label: 'Tous', icon: Grid },
   { id: 'landmark', label: 'Points d\'intérêt', icon: Landmark },
@@ -24,7 +22,6 @@ const CATEGORIES = [
   { id: 'residential', label: 'Résidentiel', icon: HomeIcon }
 ];
 
-// Pin colors by category
 const PIN_COLORS = {
   landmark: '#D4AF37',
   interior: '#3B82F6',
@@ -35,20 +32,64 @@ const PIN_COLORS = {
   infrastructure: '#06B6D4'
 };
 
+// Custom Dropdown
+function Dropdown({ value, options, onChange, placeholder }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const handleClick = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  const selected = options.find(o => o.id === value);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between gap-2 px-4 py-3 bg-[#0A0A0A] border border-white/10 rounded-2xl text-left"
+      >
+        <span className={selected ? 'text-white' : 'text-gray-500'}>
+          {selected?.label || placeholder}
+        </span>
+        <ChevronDown size={18} className={`text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute z-50 w-full mt-2 py-2 bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-xl animate-fade-up">
+          {options.map(option => (
+            <button
+              key={option.id}
+              onClick={() => { onChange(option.id); setOpen(false); }}
+              className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                value === option.id ? 'bg-[#D4AF37] text-black' : 'hover:bg-white/5'
+              }`}
+            >
+              {option.icon && <option.icon size={18} />}
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ExplorerPage() {
   const { isAuthenticated, isPremium } = useAuth();
   const [mappings, setMappings] = useState([]);
   const [filteredMappings, setFilteredMappings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [view, setView] = useState('map'); // 'map' or 'grid'
+  const [view, setView] = useState('map');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedMapping, setSelectedMapping] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [likedMappings, setLikedMappings] = useState(new Set());
 
-  // Fetch mappings
   useEffect(() => {
     const fetchMappings = async () => {
       try {
@@ -56,7 +97,7 @@ export default function ExplorerPage() {
         setMappings(response.data);
         setFilteredMappings(response.data);
       } catch (err) {
-        setError('Erreur lors du chargement des mappings');
+        console.error('Error:', err);
       } finally {
         setLoading(false);
       }
@@ -64,14 +105,11 @@ export default function ExplorerPage() {
     fetchMappings();
   }, []);
 
-  // Filter mappings
   useEffect(() => {
     let filtered = mappings;
-    
     if (selectedCategory !== 'all') {
       filtered = filtered.filter(m => m.category === selectedCategory);
     }
-    
     if (search) {
       const searchLower = search.toLowerCase();
       filtered = filtered.filter(m => 
@@ -79,14 +117,30 @@ export default function ExplorerPage() {
         m.description?.toLowerCase().includes(searchLower)
       );
     }
-    
     setFilteredMappings(filtered);
   }, [mappings, selectedCategory, search]);
 
-  // Group pins by location (for clustering)
+  const handleLikeMapping = (mappingId) => {
+    if (likedMappings.has(mappingId)) {
+      setLikedMappings(prev => {
+        const next = new Set(prev);
+        next.delete(mappingId);
+        return next;
+      });
+      setMappings(prev => prev.map(m => 
+        m.id === mappingId ? { ...m, likes: Math.max(0, m.likes - 1) } : m
+      ));
+    } else {
+      setLikedMappings(prev => new Set([...prev, mappingId]));
+      setMappings(prev => prev.map(m => 
+        m.id === mappingId ? { ...m, likes: m.likes + 1 } : m
+      ));
+    }
+  };
+
   const groupedMappings = useCallback(() => {
     const groups = {};
-    const threshold = 20; // pixels
+    const threshold = 20;
     
     filteredMappings.forEach(mapping => {
       let foundGroup = false;
@@ -116,19 +170,8 @@ export default function ExplorerPage() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row" data-testid="explorer-page">
-      {/* Left Sidebar - Filters */}
-      <div className={`
-        lg:w-72 bg-[#0A0A0A] border-r border-white/5 p-4 
-        ${showFilters ? 'block' : 'hidden lg:block'}
-        lg:relative fixed inset-0 z-40 lg:z-auto
-      `}>
-        <div className="flex items-center justify-between mb-6 lg:hidden">
-          <h3 className="font-semibold">Filtres</h3>
-          <button onClick={() => setShowFilters(false)} className="p-2">
-            <X size={20} />
-          </button>
-        </div>
-
+      {/* Left Sidebar */}
+      <div className="lg:w-72 bg-[#0A0A0A] border-r border-white/5 p-4">
         <div className="mb-6">
           <div className="relative">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
@@ -144,52 +187,36 @@ export default function ExplorerPage() {
         </div>
 
         <div className="mb-6">
-          <h4 className="text-sm text-gray-400 mb-3">Catégories</h4>
-          <div className="space-y-1">
-            {CATEGORIES.map(cat => (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-colors ${
-                  selectedCategory === cat.id 
-                    ? 'bg-[#D4AF37] text-black' 
-                    : 'hover:bg-white/5 text-gray-400 hover:text-white'
-                }`}
-                data-testid={`category-${cat.id}`}
-              >
-                <cat.icon size={18} />
-                <span>{cat.label}</span>
-                {cat.id !== 'all' && (
-                  <span className="ml-auto text-xs opacity-60">
-                    {mappings.filter(m => m.category === cat.id).length}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Catégorie</h4>
+          <Dropdown
+            value={selectedCategory}
+            options={CATEGORIES}
+            onChange={setSelectedCategory}
+            placeholder="Sélectionner..."
+          />
         </div>
 
         <div className="mb-6">
-          <h4 className="text-sm text-gray-400 mb-3">Vue</h4>
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Vue</h4>
           <div className="flex gap-2">
             <button
               onClick={() => setView('map')}
-              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl transition-colors ${
+              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition-colors ${
                 view === 'map' ? 'bg-[#D4AF37] text-black' : 'bg-white/5 hover:bg-white/10'
               }`}
               data-testid="view-map"
             >
-              <MapPin size={18} />
+              <MapPin size={16} />
               Carte
             </button>
             <button
               onClick={() => setView('grid')}
-              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl transition-colors ${
+              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition-colors ${
                 view === 'grid' ? 'bg-[#D4AF37] text-black' : 'bg-white/5 hover:bg-white/10'
               }`}
               data-testid="view-grid"
             >
-              <Grid size={18} />
+              <Grid size={16} />
               Grille
             </button>
           </div>
@@ -201,48 +228,17 @@ export default function ExplorerPage() {
             className="btn-gold w-full justify-center"
             data-testid="add-mapping-btn"
           >
-            <Plus size={18} />
+            <Plus size={16} />
             Ajouter un pin
           </button>
         )}
-      </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col lg:flex-row">
-        {/* Map / Grid View */}
-        <div className="flex-1 relative">
-          {/* Mobile Filter Toggle */}
-          <button
-            onClick={() => setShowFilters(true)}
-            className="lg:hidden fixed bottom-4 left-4 z-30 btn-gold"
-          >
-            <Filter size={18} />
-            Filtres
-          </button>
-
-          {view === 'map' ? (
-            <MapView 
-              mappings={filteredMappings}
-              groupedMappings={groupedMappings()}
-              selectedMapping={selectedMapping}
-              onSelectMapping={setSelectedMapping}
-            />
-          ) : (
-            <GridView 
-              mappings={filteredMappings}
-              onSelectMapping={setSelectedMapping}
-            />
-          )}
-        </div>
-
-        {/* Right Sidebar - Mappings List */}
-        <div className="w-full lg:w-80 bg-[#0A0A0A] border-l border-white/5 p-4 max-h-[40vh] lg:max-h-screen overflow-y-auto">
-          <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <MapPin size={18} className="text-[#D4AF37]" />
+        {/* Mappings List */}
+        <div className="mt-6">
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
             Mappings ({filteredMappings.length})
-          </h3>
-          
-          <div className="space-y-2">
+          </h4>
+          <div className="space-y-2 max-h-[40vh] overflow-y-auto">
             {filteredMappings.map(mapping => (
               <button
                 key={mapping.id}
@@ -252,45 +248,48 @@ export default function ExplorerPage() {
                     ? 'bg-[#D4AF37]/10 border border-[#D4AF37]/30' 
                     : 'bg-white/5 hover:bg-white/10 border border-transparent'
                 }`}
-                data-testid={`mapping-item-${mapping.id}`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-2">
                   <div 
-                    className="w-3 h-3 rounded-full mt-1 flex-shrink-0"
+                    className="w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0"
                     style={{ backgroundColor: PIN_COLORS[mapping.category] || '#D4AF37' }}
                   />
                   <div className="min-w-0">
-                    <h4 className="font-medium truncate">{mapping.name}</h4>
-                    <p className="text-sm text-gray-400 truncate">{mapping.description}</p>
-                    <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Heart size={12} />
-                        {mapping.likes}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <User size={12} />
-                        {mapping.author_name}
-                      </span>
-                    </div>
+                    <h4 className="font-medium text-sm truncate">{mapping.name}</h4>
+                    <p className="text-xs text-gray-500 truncate">{mapping.description}</p>
                   </div>
                 </div>
               </button>
             ))}
-            
-            {filteredMappings.length === 0 && (
-              <div className="text-center py-8 text-gray-400">
-                <MapPin size={32} className="mx-auto mb-2 opacity-50" />
-                <p>Aucun mapping trouvé</p>
-              </div>
-            )}
           </div>
         </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 relative">
+        {view === 'map' ? (
+          <MapView 
+            mappings={filteredMappings}
+            groupedMappings={groupedMappings()}
+            selectedMapping={selectedMapping}
+            onSelectMapping={setSelectedMapping}
+          />
+        ) : (
+          <GridView 
+            mappings={filteredMappings}
+            likedMappings={likedMappings}
+            onSelectMapping={setSelectedMapping}
+            onLikeMapping={handleLikeMapping}
+          />
+        )}
       </div>
 
       {/* Mapping Detail Modal */}
       {selectedMapping && (
         <MappingDetailModal 
           mapping={selectedMapping}
+          isLiked={likedMappings.has(selectedMapping.id)}
+          onLike={() => handleLikeMapping(selectedMapping.id)}
           onClose={() => setSelectedMapping(null)}
         />
       )}
@@ -310,13 +309,10 @@ export default function ExplorerPage() {
 }
 
 function MapView({ mappings, groupedMappings, selectedMapping, onSelectMapping }) {
-  const containerRef = useRef(null);
-
   return (
     <div 
-      ref={containerRef}
       className="h-[60vh] lg:h-screen w-full relative overflow-hidden"
-      style={{ backgroundColor: '#4FA3D1' }} // Ocean color matching the map
+      style={{ backgroundColor: '#4FA3D1' }}
       data-testid="map-view"
     >
       <TransformWrapper
@@ -328,56 +324,40 @@ function MapView({ mappings, groupedMappings, selectedMapping, onSelectMapping }
       >
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
-            {/* Map Controls */}
             <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
               <button
                 onClick={() => zoomIn()}
-                className="w-10 h-10 rounded-xl bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-black/80 transition-colors"
-                data-testid="zoom-in"
+                className="w-10 h-10 rounded-2xl bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-black/80 transition-colors"
               >
-                <ZoomIn size={20} />
+                <ZoomIn size={18} />
               </button>
               <button
                 onClick={() => zoomOut()}
-                className="w-10 h-10 rounded-xl bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-black/80 transition-colors"
-                data-testid="zoom-out"
+                className="w-10 h-10 rounded-2xl bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-black/80 transition-colors"
               >
-                <ZoomOut size={20} />
+                <ZoomOut size={18} />
               </button>
               <button
                 onClick={() => resetTransform()}
-                className="w-10 h-10 rounded-xl bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-black/80 transition-colors"
-                data-testid="reset-zoom"
+                className="w-10 h-10 rounded-2xl bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-black/80 transition-colors"
               >
-                <Maximize2 size={20} />
+                <Maximize2 size={18} />
               </button>
             </div>
 
-            <TransformComponent
-              wrapperStyle={{
-                width: '100%',
-                height: '100%'
-              }}
-            >
+            <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }}>
               <div className="relative" style={{ width: 'auto', height: 'auto' }}>
                 <img
                   src={LOS_SANTOS_MAP}
                   alt="Los Santos Map"
                   className="max-w-none"
-                  style={{ 
-                    width: 'auto',
-                    height: '100vh',
-                    minHeight: '600px'
-                  }}
+                  style={{ width: 'auto', height: '100vh', minHeight: '600px' }}
                   draggable={false}
                 />
                 
-                {/* Pins */}
                 {Object.entries(groupedMappings).map(([key, group]) => {
                   const [x, y] = key.split(',').map(Number);
                   const isCluster = group.length > 1;
-                  
-                  // Convert map coordinates to percentage
                   const leftPercent = (x / 400) * 100;
                   const topPercent = (y / 800) * 100;
                   
@@ -385,19 +365,14 @@ function MapView({ mappings, groupedMappings, selectedMapping, onSelectMapping }
                     <div
                       key={key}
                       className="map-pin"
-                      style={{ 
-                        left: `${leftPercent}%`,
-                        top: `${topPercent}%`
-                      }}
+                      style={{ left: `${leftPercent}%`, top: `${topPercent}%` }}
                       onClick={() => onSelectMapping(group[0])}
                     >
                       {isCluster ? (
-                        <div className="map-pin-cluster">
-                          {group.length}
-                        </div>
+                        <div className="map-pin-cluster">{group.length}</div>
                       ) : (
                         <div 
-                          className="w-6 h-6 rounded-full flex items-center justify-center shadow-lg"
+                          className="w-6 h-6 rounded-full flex items-center justify-center"
                           style={{ 
                             backgroundColor: PIN_COLORS[group[0].category] || '#D4AF37',
                             boxShadow: `0 4px 12px ${PIN_COLORS[group[0].category] || '#D4AF37'}40`
@@ -418,46 +393,69 @@ function MapView({ mappings, groupedMappings, selectedMapping, onSelectMapping }
   );
 }
 
-function GridView({ mappings, onSelectMapping }) {
+function GridView({ mappings, likedMappings, onSelectMapping, onLikeMapping }) {
   return (
-    <div className="p-4 lg:p-8 overflow-y-auto h-[60vh] lg:h-screen" data-testid="grid-view">
+    <div className="p-6 overflow-y-auto h-[60vh] lg:h-screen" data-testid="grid-view">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {mappings.map(mapping => (
-          <button
-            key={mapping.id}
-            onClick={() => onSelectMapping(mapping)}
-            className="card p-4 text-left"
-            data-testid={`grid-mapping-${mapping.id}`}
-          >
-            <div 
-              className="w-full aspect-video rounded-xl mb-4 flex items-center justify-center"
-              style={{ backgroundColor: `${PIN_COLORS[mapping.category] || '#D4AF37'}20` }}
-            >
-              <MapPin size={32} style={{ color: PIN_COLORS[mapping.category] || '#D4AF37' }} />
+        {mappings.map(mapping => {
+          const isLiked = likedMappings.has(mapping.id);
+          return (
+            <div key={mapping.id} className="card overflow-hidden group">
+              <div 
+                className="aspect-video flex items-center justify-center cursor-pointer relative"
+                style={{ backgroundColor: `${PIN_COLORS[mapping.category] || '#D4AF37'}15` }}
+                onClick={() => onSelectMapping(mapping)}
+              >
+                <MapPin size={40} style={{ color: PIN_COLORS[mapping.category] || '#D4AF37' }} />
+                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Play size={40} className="text-white" />
+                </div>
+              </div>
+              <div className="p-4">
+                <h4 className="font-semibold mb-1">{mapping.name}</h4>
+                <p className="text-sm text-gray-400 mb-3 line-clamp-2">{mapping.description}</p>
+                <div className="flex items-center justify-between text-sm">
+                  <button 
+                    onClick={() => onLikeMapping(mapping.id)}
+                    className={`flex items-center gap-1.5 transition-colors ${
+                      isLiked ? 'text-red-400' : 'text-gray-500 hover:text-red-400'
+                    }`}
+                  >
+                    <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
+                    {mapping.likes}
+                  </button>
+                  <span className="text-gray-500">{mapping.author_name}</span>
+                </div>
+              </div>
             </div>
-            <h4 className="font-semibold mb-1">{mapping.name}</h4>
-            <p className="text-sm text-gray-400 mb-3 line-clamp-2">{mapping.description}</p>
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span className="flex items-center gap-1">
-                <Heart size={12} />
-                {mapping.likes}
-              </span>
-              <span>{mapping.author_name}</span>
-            </div>
-          </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function MappingDetailModal({ mapping, onClose }) {
+function MappingDetailModal({ mapping, isLiked, onLike, onClose }) {
   return (
     <div className="modal-overlay" onClick={onClose} data-testid="mapping-modal">
-      <div 
-        className="modal-content max-w-lg w-full m-4"
-        onClick={e => e.stopPropagation()}
-      >
+      <div className="modal-content max-w-2xl w-full m-4" onClick={e => e.stopPropagation()}>
+        {/* Video Preview */}
+        <div className="aspect-video bg-black/50 flex items-center justify-center relative">
+          <div 
+            className="absolute inset-0"
+            style={{ backgroundColor: `${PIN_COLORS[mapping.category] || '#D4AF37'}20` }}
+          />
+          <div className="relative z-10 text-center">
+            <div 
+              className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+              style={{ backgroundColor: PIN_COLORS[mapping.category] || '#D4AF37' }}
+            >
+              <Play size={32} className="text-black ml-1" />
+            </div>
+            <p className="text-gray-400 text-sm">Aperçu vidéo bientôt disponible</p>
+          </div>
+        </div>
+
         <div className="p-6">
           <div className="flex items-start justify-between mb-4">
             <div>
@@ -473,10 +471,7 @@ function MappingDetailModal({ mapping, onClose }) {
               </div>
               <h2 className="text-2xl font-bold">{mapping.name}</h2>
             </div>
-            <button 
-              onClick={onClose}
-              className="p-2 hover:bg-white/5 rounded-full transition-colors"
-            >
+            <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full">
               <X size={20} />
             </button>
           </div>
@@ -489,23 +484,22 @@ function MappingDetailModal({ mapping, onClose }) {
               {mapping.author_name}
             </div>
             <div className="flex items-center gap-2">
-              <Heart size={16} />
-              {mapping.likes} likes
-            </div>
-            <div className="flex items-center gap-2">
               <MapPin size={16} />
               {mapping.x.toFixed(0)}, {mapping.y.toFixed(0)}
             </div>
           </div>
 
           <div className="flex gap-3">
-            <button className="btn-gold flex-1 justify-center">
-              <Heart size={18} />
-              J'aime
+            <button 
+              onClick={onLike}
+              className={`btn-gold flex-1 justify-center ${isLiked ? 'bg-red-500 hover:bg-red-600' : ''}`}
+            >
+              <Heart size={18} fill={isLiked ? 'currentColor' : 'none'} />
+              {isLiked ? 'Aimé' : 'J\'aime'} ({mapping.likes})
             </button>
             <button className="btn-secondary flex-1 justify-center">
-              <MapPin size={18} />
-              Voir sur la carte
+              <ExternalLink size={18} />
+              Voir sur FiveM
             </button>
           </div>
         </div>
@@ -520,10 +514,23 @@ function AddMappingModal({ onClose, onSuccess }) {
     description: '',
     category: 'interior',
     x: 200,
-    y: 500
+    y: 500,
+    video_url: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [placingPin, setPlacingPin] = useState(false);
+
+  const handleMapClick = (e) => {
+    if (!placingPin) return;
+    
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 400;
+    const y = ((e.clientY - rect.top) / rect.height) * 800;
+    
+    setFormData(prev => ({ ...prev, x: Math.round(x), y: Math.round(y) }));
+    setPlacingPin(false);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -542,10 +549,7 @@ function AddMappingModal({ onClose, onSuccess }) {
 
   return (
     <div className="modal-overlay" onClick={onClose} data-testid="add-mapping-modal">
-      <div 
-        className="modal-content max-w-lg w-full m-4"
-        onClick={e => e.stopPropagation()}
-      >
+      <div className="modal-content max-w-3xl w-full m-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-white/5">
           <h3 className="text-lg font-semibold flex items-center gap-2">
             <Crown size={20} className="text-[#D4AF37]" />
@@ -556,87 +560,133 @@ function AddMappingModal({ onClose, onSuccess }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-4">
-          {error && (
-            <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
-              <AlertCircle size={18} />
-              {error}
+        <div className="grid md:grid-cols-2 gap-6 p-4">
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label className="text-sm text-gray-400 mb-1.5 block">Nom</label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Nom du mapping"
+                required
+              />
             </div>
-          )}
 
-          <div>
-            <label className="text-sm text-gray-400 mb-1 block">Nom</label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Nom du mapping"
-              required
-              data-testid="mapping-name-input"
-            />
-          </div>
+            <div>
+              <label className="text-sm text-gray-400 mb-1.5 block">Description</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                placeholder="Description..."
+                rows={3}
+                className="resize-none"
+              />
+            </div>
 
-          <div>
-            <label className="text-sm text-gray-400 mb-1 block">Description</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-              placeholder="Description du mapping"
-              rows={3}
-              className="resize-none"
-              data-testid="mapping-desc-input"
-            />
-          </div>
+            <div>
+              <label className="text-sm text-gray-400 mb-1.5 block">Catégorie</label>
+              <Dropdown
+                value={formData.category}
+                options={CATEGORIES.filter(c => c.id !== 'all')}
+                onChange={(val) => setFormData(prev => ({ ...prev, category: val }))}
+                placeholder="Sélectionner..."
+              />
+            </div>
 
-          <div>
-            <label className="text-sm text-gray-400 mb-1 block">Catégorie</label>
-            <select
-              value={formData.category}
-              onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
-              data-testid="mapping-category-select"
+            <div>
+              <label className="text-sm text-gray-400 mb-1.5 block">URL Vidéo (optionnel)</label>
+              <input
+                type="url"
+                value={formData.video_url}
+                onChange={(e) => setFormData(prev => ({ ...prev, video_url: e.target.value }))}
+                placeholder="https://youtube.com/..."
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm text-gray-400 mb-1.5 block">Position X</label>
+                <input
+                  type="number"
+                  value={formData.x}
+                  onChange={(e) => setFormData(prev => ({ ...prev, x: parseFloat(e.target.value) }))}
+                  min={0}
+                  max={400}
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-sm text-gray-400 mb-1.5 block">Position Y</label>
+                <input
+                  type="number"
+                  value={formData.y}
+                  onChange={(e) => setFormData(prev => ({ ...prev, y: parseFloat(e.target.value) }))}
+                  min={0}
+                  max={800}
+                  required
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-gold w-full justify-center py-3"
             >
-              {CATEGORIES.filter(c => c.id !== 'all').map(cat => (
-                <option key={cat.id} value={cat.id}>{cat.label}</option>
-              ))}
-            </select>
-          </div>
+              {loading ? <Loader2 size={18} className="animate-spin" /> : 'Créer le mapping'}
+            </button>
+          </form>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm text-gray-400 mb-1 block">Position X</label>
-              <input
-                type="number"
-                value={formData.x}
-                onChange={(e) => setFormData(prev => ({ ...prev, x: parseFloat(e.target.value) }))}
-                min={0}
-                max={400}
-                required
-                data-testid="mapping-x-input"
+          {/* Mini Map for Pin Placement */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm text-gray-400">Position sur la carte</label>
+              <button
+                type="button"
+                onClick={() => setPlacingPin(true)}
+                className={`text-xs px-3 py-1 rounded-full transition-colors ${
+                  placingPin 
+                    ? 'bg-[#D4AF37] text-black' 
+                    : 'bg-white/5 hover:bg-white/10'
+                }`}
+              >
+                {placingPin ? 'Cliquez sur la carte' : 'Placer le pin'}
+              </button>
+            </div>
+            <div 
+              className={`relative rounded-2xl overflow-hidden cursor-${placingPin ? 'crosshair' : 'default'}`}
+              onClick={handleMapClick}
+              style={{ backgroundColor: '#4FA3D1' }}
+            >
+              <img
+                src={LOS_SANTOS_MAP}
+                alt="Mini map"
+                className="w-full"
+                draggable={false}
+              />
+              {/* Current pin position */}
+              <div
+                className="absolute w-4 h-4 rounded-full bg-[#D4AF37] border-2 border-white shadow-lg"
+                style={{
+                  left: `${(formData.x / 400) * 100}%`,
+                  top: `${(formData.y / 800) * 100}%`,
+                  transform: 'translate(-50%, -50%)'
+                }}
               />
             </div>
-            <div>
-              <label className="text-sm text-gray-400 mb-1 block">Position Y</label>
-              <input
-                type="number"
-                value={formData.y}
-                onChange={(e) => setFormData(prev => ({ ...prev, y: parseFloat(e.target.value) }))}
-                min={0}
-                max={800}
-                required
-                data-testid="mapping-y-input"
-              />
-            </div>
+            <p className="text-xs text-gray-500 mt-2 text-center">
+              Position: {formData.x}, {formData.y}
+            </p>
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-gold w-full justify-center py-3"
-            data-testid="submit-mapping"
-          >
-            {loading ? <Loader2 size={20} className="animate-spin" /> : 'Créer le mapping'}
-          </button>
-        </form>
+        </div>
       </div>
     </div>
   );

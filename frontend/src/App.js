@@ -9,11 +9,9 @@ import ForumPage from '@/pages/Forum';
 import ConverterPage from '@/pages/Converter';
 import ProfilePage from '@/pages/Profile';
 import AdminPage from '@/pages/Admin';
-import StudioPage from '@/pages/Studio';
 import { Loader2 } from 'lucide-react';
 import '@/index.css';
 
-// Protected Route Component
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -33,7 +31,6 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// Layout with Header
 function Layout({ children }) {
   const location = useLocation();
   const hideHeader = ['/login', '/register', '/auth/callback'].includes(location.pathname);
@@ -46,11 +43,9 @@ function Layout({ children }) {
   );
 }
 
-// App Router Component
 function AppRouter() {
   const location = useLocation();
 
-  // Check URL fragment for session_id (OAuth callback) - MUST be synchronous
   if (location.hash?.includes('session_id=')) {
     return <AuthCallback />;
   }
@@ -65,7 +60,6 @@ function AppRouter() {
         <Route path="/explorer" element={<ExplorerPage />} />
         <Route path="/forum" element={<ForumPage />} />
         <Route path="/converter" element={<ConverterPage />} />
-        <Route path="/studio" element={<StudioPage />} />
         <Route 
           path="/profile" 
           element={

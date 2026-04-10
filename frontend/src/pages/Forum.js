@@ -1,58 +1,123 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '@/context/AuthContext';
 import { 
-  Heart, MessageCircle, Repeat2, Share2, MoreHorizontal, 
-  Pin, Trash2, Shield, BadgeCheck, Crown, Send, Image,
-  TrendingUp, Users, Hash, Loader2, AlertCircle, X
+  Heart, MessageCircle, Repeat2, Share2, Bookmark,
+  Pin, Trash2, BadgeCheck, Crown, Send, Image, X,
+  TrendingUp, Users, Search, Loader2, MoreHorizontal,
+  Check, Link2, Flag
 } from 'lucide-react';
 import { Avatar, BadgeList } from '@/components/ui/Icons';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
-const CATEGORIES = [
-  { id: 'all', label: 'Tout', icon: Hash },
-  { id: 'news', label: 'Actualités', icon: TrendingUp },
-  { id: 'showcase', label: 'Showcase', icon: Image },
-  { id: 'help', label: 'Aide', icon: MessageCircle },
-  { id: 'scripts', label: 'Scripts', icon: Hash },
-  { id: 'mappings', label: 'Mappings', icon: Hash },
-  { id: 'general', label: 'Général', icon: MessageCircle }
-];
+// Custom Dropdown Component
+function Dropdown({ trigger, children, align = 'right' }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
-const TRENDING = [
-  { tag: '#FiveM', posts: '12.5K' },
-  { tag: '#Mapping', posts: '8.2K' },
-  { tag: '#Scripts', posts: '6.8K' },
-  { tag: '#Textures', posts: '4.3K' },
-  { tag: '#LosSantos', posts: '3.1K' }
-];
+  useEffect(() => {
+    const handleClick = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <div onClick={() => setOpen(!open)}>{trigger}</div>
+      {open && (
+        <div 
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-2 w-56 py-2 bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-xl z-50 animate-fade-up`}
+          onClick={() => setOpen(false)}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DropdownItem({ icon: Icon, children, onClick, danger = false }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+        danger ? 'text-red-400 hover:bg-red-500/10' : 'text-gray-300 hover:bg-white/5'
+      }`}
+    >
+      {Icon && <Icon size={16} />}
+      {children}
+    </button>
+  );
+}
+
+// Custom Modal Component
+function Modal({ open, onClose, children }) {
+  if (!open) return null;
+  
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div 
+        className="modal-content max-w-md w-full m-4 p-6"
+        onClick={e => e.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function ForumPage() {
   const { user, isAuthenticated, isAdmin } = useAuth();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('pour-toi');
   const [newPostContent, setNewPostContent] = useState('');
   const [posting, setPosting] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
+  const [deleteModal, setDeleteModal] = useState(null);
+  const [repostedPosts, setRepostedPosts] = useState(new Set());
+  const [bookmarkedPosts, setBookmarkedPosts] = useState(new Set());
 
   useEffect(() => {
-    const fetchPosts = async () => {
-      try {
-        const response = await axios.get(`${API_URL}/api/posts`, {
-          params: selectedCategory !== 'all' ? { category: selectedCategory } : {}
-        });
-        setPosts(response.data);
-      } catch (err) {
-        console.error('Error fetching posts:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchPosts();
-  }, [selectedCategory]);
+  }, [activeTab]);
+
+  const fetchPosts = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/api/posts`);
+      let filteredPosts = response.data;
+      
+      // Filter based on tab
+      if (activeTab === 'top') {
+        filteredPosts = [...filteredPosts].sort((a, b) => b.likes - a.likes);
+      }
+      
+      setPosts(filteredPosts);
+    } catch (err) {
+      console.error('Error fetching posts:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Filter by search
+  const filteredPosts = posts.filter(p => 
+    !search || p.content.toLowerCase().includes(search.toLowerCase()) ||
+    p.author_name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // Sort: pinned first
+  const sortedPosts = [...filteredPosts].sort((a, b) => {
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    return new Date(b.created_at) - new Date(a.created_at);
+  });
 
   const handleCreatePost = async () => {
     if (!newPostContent.trim() || posting) return;
@@ -61,7 +126,7 @@ export default function ForumPage() {
     try {
       const response = await axios.post(`${API_URL}/api/posts`, {
         content: newPostContent,
-        category: selectedCategory === 'all' ? 'general' : selectedCategory
+        category: 'general'
       });
       setPosts(prev => [response.data, ...prev]);
       setNewPostContent('');
@@ -73,11 +138,19 @@ export default function ForumPage() {
   };
 
   const handleLikePost = async (postId) => {
+    if (!isAuthenticated) return;
+    
     try {
       const response = await axios.post(`${API_URL}/api/posts/${postId}/like`);
       setPosts(prev => prev.map(p => 
         p.id === postId 
-          ? { ...p, likes: response.data.likes, liked_by: response.data.liked ? [...(p.liked_by || []), user?.id] : (p.liked_by || []).filter(id => id !== user?.id) }
+          ? { 
+              ...p, 
+              likes: response.data.likes, 
+              liked_by: response.data.liked 
+                ? [...(p.liked_by || []), user?.id] 
+                : (p.liked_by || []).filter(id => id !== user?.id) 
+            }
           : p
       ));
     } catch (err) {
@@ -85,77 +158,92 @@ export default function ForumPage() {
     }
   };
 
+  const handleRepost = async (postId) => {
+    if (repostedPosts.has(postId)) {
+      setRepostedPosts(prev => {
+        const next = new Set(prev);
+        next.delete(postId);
+        return next;
+      });
+      setPosts(prev => prev.map(p => 
+        p.id === postId ? { ...p, reposts: Math.max(0, p.reposts - 1) } : p
+      ));
+    } else {
+      setRepostedPosts(prev => new Set([...prev, postId]));
+      setPosts(prev => prev.map(p => 
+        p.id === postId ? { ...p, reposts: p.reposts + 1 } : p
+      ));
+    }
+  };
+
+  const handleBookmark = (postId) => {
+    if (bookmarkedPosts.has(postId)) {
+      setBookmarkedPosts(prev => {
+        const next = new Set(prev);
+        next.delete(postId);
+        return next;
+      });
+    } else {
+      setBookmarkedPosts(prev => new Set([...prev, postId]));
+    }
+  };
+
   const handleDeletePost = async (postId) => {
-    if (!window.confirm('Supprimer ce post ?')) return;
     try {
       await axios.delete(`${API_URL}/api/posts/${postId}`);
       setPosts(prev => prev.filter(p => p.id !== postId));
+      setDeleteModal(null);
     } catch (err) {
       console.error('Error deleting post:', err);
     }
   };
 
-  // Sort posts: pinned first, then by date
-  const sortedPosts = [...posts].sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
-    return new Date(b.created_at) - new Date(a.created_at);
-  });
+  const handleCopyLink = (postId) => {
+    navigator.clipboard.writeText(`${window.location.origin}/post/${postId}`);
+  };
 
   return (
-    <div className="min-h-screen flex" data-testid="forum-page">
-      {/* Left Sidebar */}
-      <aside className="hidden lg:block w-64 border-r border-white/5 p-4 sticky top-16 h-[calc(100vh-4rem)]">
-        <h3 className="font-semibold mb-4 text-gray-400 text-sm uppercase tracking-wider">Catégories</h3>
-        <div className="space-y-1">
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-colors ${
-                selectedCategory === cat.id 
-                  ? 'bg-[#D4AF37] text-black' 
-                  : 'hover:bg-white/5 text-gray-400 hover:text-white'
-              }`}
-              data-testid={`forum-cat-${cat.id}`}
-            >
-              <cat.icon size={18} />
-              <span>{cat.label}</span>
-            </button>
-          ))}
+    <div className="min-h-screen" data-testid="forum-page">
+      <div className="max-w-2xl mx-auto">
+        {/* Search Bar */}
+        <div className="sticky top-16 z-20 p-4 bg-black/80 backdrop-blur-xl border-b border-white/5">
+          <div className="relative">
+            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher dans le forum..."
+              className="w-full pl-11 pr-4 py-3 bg-white/5 border-0 rounded-2xl"
+              data-testid="forum-search"
+            />
+          </div>
         </div>
-      </aside>
 
-      {/* Main Feed */}
-      <main className="flex-1 max-w-2xl mx-auto border-x border-white/5">
         {/* Compose Box */}
         {isAuthenticated && (
           <div className="p-4 border-b border-white/5">
             <div className="flex gap-3">
-              <Avatar src={user?.avatar} name={user?.name} size={48} />
+              <Avatar src={user?.avatar} name={user?.name} size={44} />
               <div className="flex-1">
                 <textarea
                   value={newPostContent}
                   onChange={(e) => setNewPostContent(e.target.value)}
-                  placeholder="Quoi de neuf dans le monde FiveM ?"
-                  className="w-full bg-transparent border-none resize-none text-lg placeholder:text-gray-500 focus:ring-0"
-                  rows={3}
+                  placeholder="Quoi de neuf ?"
+                  className="w-full bg-transparent border-none resize-none text-lg placeholder:text-gray-500 focus:ring-0 min-h-[80px]"
                   data-testid="post-compose"
                 />
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
-                  <div className="flex gap-2">
-                    <button className="p-2 hover:bg-white/5 rounded-full transition-colors text-[#D4AF37]">
-                      <Image size={20} />
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between pt-3 border-t border-white/5">
+                  <button className="p-2 hover:bg-white/5 rounded-full transition-colors text-[#D4AF37]">
+                    <Image size={20} />
+                  </button>
                   <button
                     onClick={handleCreatePost}
                     disabled={!newPostContent.trim() || posting}
-                    className="btn-gold"
+                    className="btn-gold px-5"
                     data-testid="post-submit"
                   >
-                    {posting ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-                    Publier
+                    {posting ? <Loader2 size={16} className="animate-spin" /> : 'Publier'}
                   </button>
                 </div>
               </div>
@@ -164,7 +252,7 @@ export default function ForumPage() {
         )}
 
         {/* Tabs */}
-        <div className="flex border-b border-white/5 sticky top-16 bg-black/80 backdrop-blur-xl z-10">
+        <div className="flex border-b border-white/5">
           {['pour-toi', 'suivis', 'top'].map(tab => (
             <button
               key={tab}
@@ -185,14 +273,13 @@ export default function ForumPage() {
         {/* Posts Feed */}
         <div className="divide-y divide-white/5">
           {loading ? (
-            <div className="p-8 text-center">
+            <div className="p-12 text-center">
               <Loader2 size={32} className="animate-spin text-[#D4AF37] mx-auto" />
             </div>
           ) : sortedPosts.length === 0 ? (
-            <div className="p-8 text-center text-gray-400">
+            <div className="p-12 text-center text-gray-400">
               <MessageCircle size={48} className="mx-auto mb-4 opacity-50" />
-              <p>Aucun post pour le moment</p>
-              {isAuthenticated && <p className="text-sm mt-2">Soyez le premier à publier !</p>}
+              <p>Aucun post trouvé</p>
             </div>
           ) : (
             sortedPosts.map(post => (
@@ -201,73 +288,46 @@ export default function ForumPage() {
                 post={post}
                 currentUser={user}
                 isAdmin={isAdmin}
+                isLiked={user && post.liked_by?.includes(user.id)}
+                isReposted={repostedPosts.has(post.id)}
+                isBookmarked={bookmarkedPosts.has(post.id)}
                 onLike={() => handleLikePost(post.id)}
-                onDelete={() => handleDeletePost(post.id)}
+                onRepost={() => handleRepost(post.id)}
+                onBookmark={() => handleBookmark(post.id)}
+                onDelete={() => setDeleteModal(post.id)}
+                onCopyLink={() => handleCopyLink(post.id)}
                 onSelect={() => setSelectedPost(post)}
               />
             ))
           )}
         </div>
-      </main>
+      </div>
 
-      {/* Right Sidebar */}
-      <aside className="hidden xl:block w-80 p-4 sticky top-16 h-[calc(100vh-4rem)]">
-        {/* Trending */}
-        <div className="card p-4 mb-4">
-          <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp size={18} className="text-[#D4AF37]" />
-            Tendances FiveM
-          </h3>
-          <div className="space-y-3">
-            {TRENDING.map((item, i) => (
-              <button 
-                key={i}
-                className="w-full text-left hover:bg-white/5 p-2 -m-2 rounded-xl transition-colors"
-              >
-                <div className="font-medium text-[#D4AF37]">{item.tag}</div>
-                <div className="text-sm text-gray-500">{item.posts} posts</div>
-              </button>
-            ))}
-          </div>
+      {/* Delete Confirmation Modal */}
+      <Modal open={!!deleteModal} onClose={() => setDeleteModal(null)}>
+        <h3 className="text-xl font-bold mb-3">Supprimer ce post ?</h3>
+        <p className="text-gray-400 mb-6">Cette action est irréversible.</p>
+        <div className="flex gap-3">
+          <button 
+            onClick={() => setDeleteModal(null)}
+            className="btn-secondary flex-1 justify-center"
+          >
+            Annuler
+          </button>
+          <button 
+            onClick={() => handleDeletePost(deleteModal)}
+            className="flex-1 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-full font-medium transition-colors"
+          >
+            Supprimer
+          </button>
         </div>
-
-        {/* Suggested Users */}
-        <div className="card p-4">
-          <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Users size={18} className="text-[#D4AF37]" />
-            Créateurs à suivre
-          </h3>
-          <div className="space-y-3">
-            {[
-              { name: 'MapMaster', handle: '@mapmaster', premium: true },
-              { name: 'ScriptPro', handle: '@scriptpro', verified: true },
-              { name: 'TextureKing', handle: '@textureking', premium: true }
-            ].map((creator, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <Avatar name={creator.name} size={40} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1">
-                    <span className="font-medium truncate">{creator.name}</span>
-                    {creator.verified && <BadgeCheck size={14} className="text-blue-400" />}
-                    {creator.premium && <Crown size={14} className="text-[#D4AF37]" />}
-                  </div>
-                  <div className="text-sm text-gray-500 truncate">{creator.handle}</div>
-                </div>
-                <button className="btn-secondary text-sm px-3 py-1">
-                  Suivre
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </aside>
+      </Modal>
 
       {/* Post Detail Modal */}
       {selectedPost && (
         <PostDetailModal
           post={selectedPost}
           currentUser={user}
-          isAdmin={isAdmin}
           onClose={() => setSelectedPost(null)}
           onLike={() => handleLikePost(selectedPost.id)}
         />
@@ -276,8 +336,10 @@ export default function ForumPage() {
   );
 }
 
-function PostCard({ post, currentUser, isAdmin, onLike, onDelete, onSelect }) {
-  const isLiked = currentUser && post.liked_by?.includes(currentUser.id);
+function PostCard({ 
+  post, currentUser, isAdmin, isLiked, isReposted, isBookmarked,
+  onLike, onRepost, onBookmark, onDelete, onCopyLink, onSelect 
+}) {
   const canDelete = currentUser && (post.author_id === currentUser.id || isAdmin);
 
   const formatTime = (dateStr) => {
@@ -294,39 +356,63 @@ function PostCard({ post, currentUser, isAdmin, onLike, onDelete, onSelect }) {
 
   return (
     <article 
-      className="p-4 hover:bg-white/[0.02] transition-colors cursor-pointer"
-      onClick={onSelect}
+      className="p-4 hover:bg-white/[0.02] transition-colors"
       data-testid={`post-${post.id}`}
     >
       <div className="flex gap-3">
-        <Avatar src={post.author_avatar} name={post.author_name} size={48} />
+        <Avatar src={post.author_avatar} name={post.author_name} size={44} />
         
         <div className="flex-1 min-w-0">
           {/* Header */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-semibold">{post.author_name}</span>
-            {post.author_verified && <BadgeCheck size={16} className="text-blue-400" />}
-            {post.author_premium && <Crown size={16} className="text-[#D4AF37]" />}
-            <span className="text-gray-500">{post.author_handle}</span>
-            <span className="text-gray-500">·</span>
-            <span className="text-gray-500">{formatTime(post.created_at)}</span>
-            {post.pinned && (
-              <span className="flex items-center gap-1 text-[#D4AF37] text-sm">
-                <Pin size={14} />
-                Épinglé
-              </span>
-            )}
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold">{post.author_name}</span>
+              {post.author_verified && <BadgeCheck size={16} className="text-blue-400" />}
+              {post.author_premium && <Crown size={16} className="text-[#D4AF37]" />}
+              <span className="text-gray-500 text-sm">·</span>
+              <span className="text-gray-500 text-sm">{formatTime(post.created_at)}</span>
+              {post.pinned && (
+                <span className="flex items-center gap-1 text-[#D4AF37] text-xs">
+                  <Pin size={12} />
+                </span>
+              )}
+            </div>
+            
+            <Dropdown
+              trigger={
+                <button className="p-2 hover:bg-white/5 rounded-full transition-colors text-gray-500">
+                  <MoreHorizontal size={18} />
+                </button>
+              }
+            >
+              <DropdownItem icon={Link2} onClick={onCopyLink}>
+                Copier le lien
+              </DropdownItem>
+              <DropdownItem icon={Flag}>
+                Signaler
+              </DropdownItem>
+              {canDelete && (
+                <DropdownItem icon={Trash2} onClick={onDelete} danger>
+                  Supprimer
+                </DropdownItem>
+              )}
+            </Dropdown>
           </div>
 
           {/* Badges */}
           {post.author_badges?.length > 0 && (
-            <div className="mt-1">
+            <div className="mt-1 mb-2">
               <BadgeList badges={post.author_badges} max={3} />
             </div>
           )}
 
           {/* Content */}
-          <p className="mt-2 whitespace-pre-wrap">{post.content}</p>
+          <p 
+            className="whitespace-pre-wrap cursor-pointer"
+            onClick={onSelect}
+          >
+            {post.content}
+          </p>
 
           {/* Image */}
           {post.image && (
@@ -338,50 +424,65 @@ function PostCard({ post, currentUser, isAdmin, onLike, onDelete, onSelect }) {
           )}
 
           {/* Actions */}
-          <div className="flex items-center gap-6 mt-3 -ml-2">
+          <div className="flex items-center justify-between mt-3 -ml-2 max-w-md">
             <button 
-              className="flex items-center gap-2 text-gray-500 hover:text-blue-400 transition-colors p-2"
-              onClick={(e) => { e.stopPropagation(); }}
+              className="flex items-center gap-1.5 text-gray-500 hover:text-blue-400 transition-colors p-2 rounded-full hover:bg-blue-400/10 group"
+              onClick={onSelect}
             >
               <MessageCircle size={18} />
-              <span className="text-sm">{post.replies_count}</span>
+              <span className="text-sm group-hover:text-blue-400">{post.replies_count || 0}</span>
             </button>
             
             <button 
-              className="flex items-center gap-2 text-gray-500 hover:text-green-400 transition-colors p-2"
-              onClick={(e) => { e.stopPropagation(); }}
+              className={`flex items-center gap-1.5 transition-colors p-2 rounded-full group ${
+                isReposted 
+                  ? 'text-green-400' 
+                  : 'text-gray-500 hover:text-green-400 hover:bg-green-400/10'
+              }`}
+              onClick={onRepost}
+              data-testid={`repost-${post.id}`}
             >
               <Repeat2 size={18} />
-              <span className="text-sm">{post.reposts}</span>
+              <span className="text-sm">{post.reposts || 0}</span>
             </button>
             
             <button 
-              className={`flex items-center gap-2 transition-colors p-2 ${
-                isLiked ? 'text-red-400' : 'text-gray-500 hover:text-red-400'
+              className={`flex items-center gap-1.5 transition-colors p-2 rounded-full group ${
+                isLiked 
+                  ? 'text-red-400' 
+                  : 'text-gray-500 hover:text-red-400 hover:bg-red-400/10'
               }`}
-              onClick={(e) => { e.stopPropagation(); onLike(); }}
+              onClick={onLike}
               data-testid={`like-${post.id}`}
             >
               <Heart size={18} fill={isLiked ? 'currentColor' : 'none'} />
-              <span className="text-sm">{post.likes}</span>
+              <span className="text-sm">{post.likes || 0}</span>
             </button>
             
             <button 
-              className="flex items-center gap-2 text-gray-500 hover:text-[#D4AF37] transition-colors p-2"
-              onClick={(e) => { e.stopPropagation(); }}
+              className={`flex items-center gap-1.5 transition-colors p-2 rounded-full ${
+                isBookmarked 
+                  ? 'text-[#D4AF37]' 
+                  : 'text-gray-500 hover:text-[#D4AF37] hover:bg-[#D4AF37]/10'
+              }`}
+              onClick={onBookmark}
+              data-testid={`bookmark-${post.id}`}
             >
-              <Share2 size={18} />
+              <Bookmark size={18} fill={isBookmarked ? 'currentColor' : 'none'} />
             </button>
 
-            {canDelete && (
-              <button 
-                className="flex items-center gap-2 text-gray-500 hover:text-red-400 transition-colors p-2 ml-auto"
-                onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                data-testid={`delete-${post.id}`}
-              >
-                <Trash2 size={18} />
-              </button>
-            )}
+            <Dropdown
+              trigger={
+                <button className="p-2 text-gray-500 hover:text-[#D4AF37] hover:bg-[#D4AF37]/10 rounded-full transition-colors">
+                  <Share2 size={18} />
+                </button>
+              }
+              align="left"
+            >
+              <DropdownItem icon={Link2} onClick={onCopyLink}>
+                Copier le lien
+              </DropdownItem>
+            </Dropdown>
           </div>
         </div>
       </div>
@@ -389,7 +490,7 @@ function PostCard({ post, currentUser, isAdmin, onLike, onDelete, onSelect }) {
   );
 }
 
-function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
+function PostDetailModal({ post, currentUser, onClose, onLike }) {
   const [replies, setReplies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [replyContent, setReplyContent] = useState('');
@@ -429,7 +530,7 @@ function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
   return (
     <div className="modal-overlay" onClick={onClose} data-testid="post-modal">
       <div 
-        className="modal-content max-w-2xl w-full m-4 max-h-[90vh] overflow-hidden flex flex-col"
+        className="modal-content max-w-xl w-full m-4 max-h-[85vh] overflow-hidden flex flex-col"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -443,7 +544,7 @@ function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
         {/* Post Content */}
         <div className="p-4 border-b border-white/5">
           <div className="flex gap-3">
-            <Avatar src={post.author_avatar} name={post.author_name} size={48} />
+            <Avatar src={post.author_avatar} name={post.author_name} size={44} />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold">{post.author_name}</span>
@@ -454,13 +555,10 @@ function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
             </div>
           </div>
           <p className="mt-4 text-lg whitespace-pre-wrap">{post.content}</p>
-          {post.image && (
-            <img src={post.image} alt="" className="mt-4 rounded-2xl max-h-96 object-cover w-full" />
-          )}
-          <div className="flex items-center gap-6 mt-4 pt-4 border-t border-white/5 text-gray-500">
-            <span>{post.replies_count} réponses</span>
-            <span>{post.reposts} reposts</span>
-            <span>{post.likes} j'aime</span>
+          <div className="flex items-center gap-6 mt-4 pt-4 border-t border-white/5 text-sm text-gray-500">
+            <span><strong className="text-white">{post.replies_count || 0}</strong> réponses</span>
+            <span><strong className="text-white">{post.reposts || 0}</strong> reposts</span>
+            <span><strong className="text-white">{post.likes || 0}</strong> j'aime</span>
           </div>
         </div>
 
@@ -472,20 +570,20 @@ function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
             </div>
           ) : replies.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
-              Aucune réponse pour le moment
+              Aucune réponse
             </div>
           ) : (
             <div className="divide-y divide-white/5">
               {replies.map(reply => (
                 <div key={reply.id} className="p-4">
                   <div className="flex gap-3">
-                    <Avatar src={reply.author_avatar} name={reply.author_name} size={40} />
+                    <Avatar src={reply.author_avatar} name={reply.author_name} size={36} />
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">{reply.author_name}</span>
-                        <span className="text-gray-500 text-sm">{reply.author_handle}</span>
+                        <span className="font-medium text-sm">{reply.author_name}</span>
+                        <span className="text-gray-500 text-xs">{reply.author_handle}</span>
                       </div>
-                      <p className="mt-1">{reply.content}</p>
+                      <p className="mt-1 text-sm">{reply.content}</p>
                     </div>
                   </div>
                 </div>
@@ -498,7 +596,7 @@ function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
         {currentUser && (
           <div className="p-4 border-t border-white/5">
             <div className="flex gap-3">
-              <Avatar src={currentUser.avatar} name={currentUser.name} size={40} />
+              <Avatar src={currentUser.avatar} name={currentUser.name} size={36} />
               <div className="flex-1 flex gap-2">
                 <input
                   type="text"
@@ -506,15 +604,16 @@ function PostDetailModal({ post, currentUser, isAdmin, onClose, onLike }) {
                   onChange={(e) => setReplyContent(e.target.value)}
                   placeholder="Votre réponse..."
                   className="flex-1"
+                  onKeyDown={(e) => e.key === 'Enter' && handleSubmitReply()}
                   data-testid="reply-input"
                 />
                 <button
                   onClick={handleSubmitReply}
                   disabled={!replyContent.trim() || submitting}
-                  className="btn-gold"
+                  className="btn-gold px-4"
                   data-testid="reply-submit"
                 >
-                  {submitting ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                  {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                 </button>
               </div>
             </div>
