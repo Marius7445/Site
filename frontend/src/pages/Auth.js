@@ -122,13 +122,13 @@ export function LoginPage() {
           <div className="grid grid-cols-3 gap-3">
             <button
               onClick={loginWithGoogle}
-              className="btn-secondary justify-center py-3"
+              className="btn-secondary justify-center py-3 hover:bg-[#D4AF37]/10 hover:border-[#D4AF37]/30"
               data-testid="login-google"
             >
-              <Chrome size={20} />
+              <Chrome size={20} className="text-[#D4AF37]" />
             </button>
             <button
-              className="btn-secondary justify-center py-3 opacity-50 cursor-not-allowed"
+              className="btn-secondary justify-center py-3 opacity-40 cursor-not-allowed"
               disabled
               title="Bientôt disponible"
               data-testid="login-github"
@@ -136,7 +136,7 @@ export function LoginPage() {
               <Github size={20} />
             </button>
             <button
-              className="btn-secondary justify-center py-3 opacity-50 cursor-not-allowed"
+              className="btn-secondary justify-center py-3 opacity-40 cursor-not-allowed"
               disabled
               title="Bientôt disponible"
               data-testid="login-discord"
