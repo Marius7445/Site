@@ -2,30 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Manrope:wght@300;400;500;600;700;800&display=swap');
 
 @layer base {
   :root {
-    --background: 0 0% 0%;
+    --background: 0 0% 2%;
     --foreground: 0 0% 100%;
-    --card: 0 0% 4%;
+    --card: 0 0% 6%;
     --card-foreground: 0 0% 100%;
-    --popover: 0 0% 4%;
+    --popover: 0 0% 6%;
     --popover-foreground: 0 0% 100%;
     --primary: 43 69% 52%;
     --primary-foreground: 0 0% 0%;
-    --secondary: 0 0% 10%;
+    --secondary: 0 0% 8%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 64%;
-    --accent: 0 0% 15%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 0 0% 12%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 15%;
-    --input: 0 0% 15%;
+    --border: 0 0% 12%;
+    --input: 0 0% 12%;
     --ring: 43 69% 52%;
-    --radius: 1rem;
+    --radius: 0.75rem;
     --chart-1: 43 69% 52%;
     --chart-2: 217 91% 60%;
     --chart-3: 142 76% 36%;
@@ -40,11 +40,12 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #050505;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Manrope', sans-serif;
-    letter-spacing: -0.02em;
+    font-family: 'Outfit', sans-serif;
+    letter-spacing: -0.03em;
   }
 }
 
@@ -74,14 +75,19 @@
 
 /* Button Styles */
 .btn-gold {
-  @apply bg-[#D4AF37] text-black font-medium px-6 py-2.5 rounded-full border-none cursor-pointer 
+  @apply bg-[#D4AF37] text-black font-semibold px-6 py-2.5 rounded-lg border-none cursor-pointer 
          transition-all duration-200 inline-flex items-center gap-2
-         hover:bg-[#F0C84A] hover:scale-105 active:scale-95
+         hover:bg-[#E5C259] active:scale-[0.97]
          disabled:opacity-50 disabled:cursor-not-allowed;
+  box-shadow: 0 0 20px rgba(212,175,55,0.15);
+}
+
+.btn-gold:hover {
+  box-shadow: 0 0 30px rgba(212,175,55,0.25);
 }
 
 .btn-secondary {
-  @apply bg-white/5 text-white font-medium px-6 py-2.5 rounded-full border border-white/10 cursor-pointer
+  @apply bg-white/5 text-white font-medium px-6 py-2.5 rounded-lg border border-white/10 cursor-pointer
          transition-all duration-200 inline-flex items-center gap-2
          hover:bg-white/10
          disabled:opacity-50 disabled:cursor-not-allowed;
@@ -89,16 +95,22 @@
 
 /* Card Styles */
 .card {
-  @apply bg-[#0A0A0A] border border-white/5 rounded-2xl transition-all duration-300
-         hover:border-white/15;
+  @apply bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-2xl transition-all duration-300;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+.card:hover {
+  @apply border-white/[0.15];
+  box-shadow: 0 16px 48px rgba(212,175,55,0.05);
+  transform: translateY(-1px);
 }
 
 /* Input Styles */
 input, textarea, select {
-  @apply bg-[#0A0A0A] border border-white/10 rounded-2xl px-4 py-3 text-white text-sm
+  @apply bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-white text-sm
          transition-all duration-200 w-full
          focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37]
-         placeholder:text-gray-500;
+         placeholder:text-white/30;
 }
 
 /* Animations */
@@ -216,12 +228,13 @@ input, textarea, select {
 
 /* Modal Overlay */
 .modal-overlay {
-  @apply fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50;
+  @apply fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50;
   animation: fadeIn 0.2s ease;
 }
 
 .modal-content {
-  @apply bg-[#0A0A0A] border border-white/10 rounded-3xl max-w-[90vw] max-h-[90vh] overflow-auto;
+  @apply bg-[#111111] border border-white/10 rounded-2xl max-w-[90vw] max-h-[90vh] overflow-auto;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.6);
   animation: fadeUp 0.3s ease;
 }
 

@@ -162,6 +162,20 @@ class ProfileUpdate(BaseModel):
 
 # ============== HELPERS ==============
 
+async def create_notification(user_id: str, notif_type: str, from_user_name: str, text: str, link: str = ""):
+    """Create a notification for a user."""
+    notif = {
+        "id": f"notif_{uuid.uuid4().hex[:12]}",
+        "user_id": user_id,
+        "type": notif_type,
+        "from_user": from_user_name,
+        "text": text,
+        "link": link,
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notif)
+
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
@@ -630,6 +644,81 @@ async def update_profile(data: ProfileUpdate, user: dict = Depends(get_current_u
     updated = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0})
     return updated
 
+@api_router.post("/users/me/avatar")
+async def upload_avatar(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Upload user avatar image."""
+    contents = await file.read()
+    if len(contents) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image trop grande. Max 5MB.")
+    
+    file_id = f"avatar_{user['id']}_{uuid.uuid4().hex[:8]}"
+    path = f"/tmp/{file_id}.png"
+    img = Image.open(io.BytesIO(contents))
+    img = img.convert('RGB').resize((256, 256), Image.Resampling.LANCZOS)
+    img.save(path, 'PNG')
+    
+    # Store as base64 data URL for simplicity
+    buf = io.BytesIO()
+    img.save(buf, format='JPEG', quality=80)
+    data_url = f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode()}"
+    
+    await db.users.update_one({"id": user["id"]}, {"$set": {"avatar": data_url}})
+    updated = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0})
+    return updated
+
+@api_router.post("/users/me/banner")
+async def upload_banner(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Upload user banner image."""
+    contents = await file.read()
+    if len(contents) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image trop grande. Max 10MB.")
+    
+    img = Image.open(io.BytesIO(contents))
+    img = img.convert('RGB')
+    # Resize to banner dimensions
+    w, h = img.size
+    target_ratio = 3.0
+    current_ratio = w / h
+    if current_ratio > target_ratio:
+        new_w = int(h * target_ratio)
+        left = (w - new_w) // 2
+        img = img.crop((left, 0, left + new_w, h))
+    elif current_ratio < target_ratio:
+        new_h = int(w / target_ratio)
+        top = (h - new_h) // 2
+        img = img.crop((0, top, w, top + new_h))
+    img = img.resize((1200, 400), Image.Resampling.LANCZOS)
+    
+    buf = io.BytesIO()
+    img.save(buf, format='JPEG', quality=80)
+    data_url = f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode()}"
+    
+    await db.users.update_one({"id": user["id"]}, {"$set": {"banner": data_url}})
+    updated = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0})
+    return updated
+
+# ============== NOTIFICATIONS ==============
+
+@api_router.get("/notifications")
+async def get_notifications(user: dict = Depends(get_current_user)):
+    notifs = await db.notifications.find(
+        {"user_id": user["id"]}, {"_id": 0}
+    ).sort("created_at", -1).limit(50).to_list(50)
+    return notifs
+
+@api_router.post("/notifications/read-all")
+async def mark_all_notifications_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many(
+        {"user_id": user["id"], "read": False},
+        {"$set": {"read": True}}
+    )
+    return {"message": "All notifications marked as read"}
+
+@api_router.get("/notifications/unread-count")
+async def get_unread_count(user: dict = Depends(get_current_user)):
+    count = await db.notifications.count_documents({"user_id": user["id"], "read": False})
+    return {"count": count}
+
 @api_router.post("/users/me/premium")
 async def upgrade_to_premium(user: dict = Depends(get_current_user)):
     """Simulate premium upgrade"""
@@ -651,6 +740,18 @@ async def get_posts(category: Optional[str] = None, limit: int = 50, skip: int =
         query["category"] = category
     
     posts = await db.posts.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    return posts
+
+@api_router.get("/posts/search")
+async def search_posts(q: str = "", limit: int = 50):
+    """Search posts by content or author name"""
+    if not q:
+        return []
+    query = {"$or": [
+        {"content": {"$regex": q, "$options": "i"}},
+        {"author_name": {"$regex": q, "$options": "i"}}
+    ]}
+    posts = await db.posts.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return posts
 
 @api_router.get("/posts/{post_id}")
@@ -704,6 +805,12 @@ async def like_post(post_id: str, user: dict = Depends(get_current_user)):
         liked_by.append(user["id"])
         await db.posts.update_one({"id": post_id}, {"$set": {"liked_by": liked_by}, "$inc": {"likes": 1}})
         await db.users.update_one({"id": post["author_id"]}, {"$inc": {"stats.likes_received": 1}})
+        # Notify author
+        if post["author_id"] != user["id"]:
+            await create_notification(
+                post["author_id"], "like", user["name"],
+                "a aimé votre post", f"/forum"
+            )
         return {"liked": True, "likes": post["likes"] + 1}
 
 @api_router.delete("/posts/{post_id}")
@@ -731,18 +838,12 @@ async def repost_post(post_id: str, user: dict = Depends(get_current_user)):
     else:
         reposted_by.append(user["id"])
         await db.posts.update_one({"id": post_id}, {"$set": {"reposted_by": reposted_by}, "$inc": {"reposts": 1}})
+        if post["author_id"] != user["id"]:
+            await create_notification(
+                post["author_id"], "repost", user["name"],
+                "a reposté votre post", f"/forum"
+            )
         return {"reposted": True, "reposts": post["reposts"] + 1}
-
-@api_router.get("/posts/search")
-async def search_posts(q: str = "", limit: int = 50):
-    if not q:
-        return []
-    query = {"$or": [
-        {"content": {"$regex": q, "$options": "i"}},
-        {"author_name": {"$regex": q, "$options": "i"}}
-    ]}
-    posts = await db.posts.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
-    return posts
 
 # ============== REPLIES ==============
 
@@ -860,103 +961,161 @@ def _array_to_img(arr: np.ndarray) -> Image.Image:
     return Image.fromarray(arr_clipped, mode='RGB')
 
 def generate_diffuse_map(img: Image.Image) -> Image.Image:
-    """Diffuse map: color-corrected version optimized for FiveM rendering."""
+    """Diffuse map: color-corrected base color optimized for FiveM PBR."""
     arr = _img_to_array(img.convert('RGB'))
-    # Slight contrast boost + gamma correction for FiveM engine
-    mean = arr.mean()
-    arr = (arr - mean) * 1.1 + mean
+    # Remove extreme highlights (prevents specular bleed into diffuse)
+    luminance = 0.299 * arr[:,:,0] + 0.587 * arr[:,:,1] + 0.114 * arr[:,:,2]
+    hot_mask = luminance > 0.85
+    for c in range(3):
+        arr[:,:,c] = np.where(hot_mask, arr[:,:,c] * 0.75, arr[:,:,c])
+    # Gentle contrast enhancement
+    mean = arr.mean(axis=(0,1), keepdims=True)
+    arr = (arr - mean) * 1.05 + mean
     arr = np.clip(arr, 0, 1)
-    # Apply slight gamma for FiveM compatibility
-    arr = np.power(arr, 0.95)
+    # Linear-to-sRGB gamma for FiveM
+    arr = np.power(arr, 1.0 / 2.2) 
+    arr = np.power(arr, 2.2 * 0.95)  # slight darkening
     return _array_to_img(arr)
 
 def generate_height_map(img: Image.Image) -> Image.Image:
-    """Height map: luminance-based grayscale."""
-    gray = img.convert('L')
-    arr = np.array(gray, dtype=np.float64)
-    # Enhance contrast for better height perception
-    arr = (arr - arr.min()) / (arr.max() - arr.min() + 1e-8) * 255
-    # Slight blur to smooth out noise
-    arr = ndimage.gaussian_filter(arr, sigma=0.8)
-    return Image.fromarray(arr.astype(np.uint8), mode='L')
+    """Height map: perceptual luminance with enhanced detail."""
+    rgb = _img_to_array(img.convert('RGB'))
+    # Perceptual luminance
+    gray = 0.2126 * rgb[:,:,0] + 0.7152 * rgb[:,:,1] + 0.0722 * rgb[:,:,2]
+    # Enhance local contrast for better depth
+    blur = ndimage.gaussian_filter(gray, sigma=4)
+    detail = gray - blur
+    gray = gray + detail * 0.5
+    # Full range normalization
+    gray = (gray - gray.min()) / (gray.max() - gray.min() + 1e-8)
+    # Smooth to remove noise while preserving edges
+    gray = ndimage.gaussian_filter(gray, sigma=0.6)
+    return Image.fromarray((gray * 255).astype(np.uint8), mode='L')
 
-def generate_normal_map(img: Image.Image, strength: float = 2.0) -> Image.Image:
-    """Normal map from height using Sobel operators."""
+def generate_normal_map(img: Image.Image, strength: float = 3.0) -> Image.Image:
+    """Normal map from height using Sobel operators — strong blue tint."""
     height = np.array(generate_height_map(img), dtype=np.float64) / 255.0
-    # Sobel gradients
-    dx = ndimage.sobel(height, axis=1) * strength
-    dy = ndimage.sobel(height, axis=0) * strength
-    # Normal vector: (-dx, -dy, 1) normalized
+    # Multi-scale approach for better detail
+    h_fine = ndimage.gaussian_filter(height, sigma=0.5)
+    h_coarse = ndimage.gaussian_filter(height, sigma=2.0)
+    h_blend = h_fine * 0.7 + h_coarse * 0.3
+    # Sobel gradients with strength
+    dx = ndimage.sobel(h_blend, axis=1) * strength
+    dy = ndimage.sobel(h_blend, axis=0) * strength
+    # Reconstruct normal
     dz = np.ones_like(height)
     length = np.sqrt(dx**2 + dy**2 + dz**2)
-    nx = -dx / length
-    ny = -dy / length
-    nz = dz / length
-    # Map from [-1,1] to [0,1] for RGB encoding
-    normal = np.stack([
-        (nx * 0.5 + 0.5),
-        (ny * 0.5 + 0.5),
-        (nz * 0.5 + 0.5)
-    ], axis=-1)
+    nx = (-dx / length) * 0.5 + 0.5
+    ny = (-dy / length) * 0.5 + 0.5
+    nz = (dz / length) * 0.5 + 0.5
+    # Pack into RGB — R=X, G=Y, B=Z (flat surface = (0.5, 0.5, 1.0) = blue)
+    normal = np.stack([nx, ny, nz], axis=-1)
     return _array_to_img(normal)
 
 def generate_specular_map(img: Image.Image) -> Image.Image:
-    """Specular map: luminance with contrast boost for reflective areas."""
-    gray = np.array(img.convert('L'), dtype=np.float64) / 255.0
-    # Boost contrast - highlights become more specular
-    gray = np.power(gray, 0.7)
-    gray = (gray - gray.min()) / (gray.max() - gray.min() + 1e-8)
-    # Slight sharpening
-    gray_img = _array_to_img(np.stack([gray]*3, axis=-1))
-    gray_img = gray_img.filter(ImageFilter.SHARPEN)
-    result = np.array(gray_img.convert('L'), dtype=np.float64) / 255.0
-    return Image.fromarray((result * 255).astype(np.uint8), mode='L')
+    """Specular map: bright = reflective, dark = matte."""
+    rgb = _img_to_array(img.convert('RGB'))
+    luminance = 0.299 * rgb[:,:,0] + 0.587 * rgb[:,:,1] + 0.114 * rgb[:,:,2]
+    # Compute local variance as a proxy for surface smoothness
+    local_mean = ndimage.uniform_filter(luminance, size=5)
+    local_var = ndimage.uniform_filter((luminance - local_mean)**2, size=5)
+    local_var = np.maximum(local_var, 0)  # prevent negative from float precision
+    smoothness = 1.0 - np.clip(np.sqrt(local_var) * 8, 0, 1)
+    # Combine luminance and smoothness
+    spec = luminance * 0.6 + smoothness * 0.4
+    spec = np.nan_to_num(spec, nan=0.5)
+    # Contrast boost
+    spec = np.power(np.clip(spec, 0, 1), 0.6)
+    spec_range = spec.max() - spec.min()
+    if spec_range > 1e-8:
+        spec = (spec - spec.min()) / spec_range
+    # Sharpen
+    spec_img = Image.fromarray(np.clip(spec * 255, 0, 255).astype(np.uint8), mode='L')
+    spec_img = spec_img.filter(ImageFilter.SHARPEN)
+    return spec_img
 
 def generate_roughness_map(img: Image.Image) -> Image.Image:
-    """Roughness map: inverse of specular with smoothing."""
-    spec = np.array(generate_specular_map(img), dtype=np.float64) / 255.0
-    roughness = 1.0 - spec
-    # Smooth out for more natural roughness variation
-    roughness = ndimage.gaussian_filter(roughness, sigma=1.2)
-    roughness = np.clip(roughness, 0, 1)
-    return Image.fromarray((roughness * 255).astype(np.uint8), mode='L')
+    """Roughness map: high-frequency detail = rough, smooth areas = low roughness."""
+    rgb = _img_to_array(img.convert('RGB'))
+    gray = 0.299 * rgb[:,:,0] + 0.587 * rgb[:,:,1] + 0.114 * rgb[:,:,2]
+    # Edge/texture detection for roughness using Laplacian
+    laplacian = ndimage.laplace(gray)
+    edge_strength = np.abs(laplacian)
+    edge_strength = ndimage.gaussian_filter(edge_strength, sigma=1.5)
+    es_range = edge_strength.max() - edge_strength.min()
+    if es_range > 1e-8:
+        edge_strength = (edge_strength - edge_strength.min()) / es_range
+    else:
+        edge_strength = np.zeros_like(edge_strength)
+    # Base roughness from inverted luminance
+    base_rough = 1.0 - gray
+    # Combine: textured areas are rougher
+    roughness = base_rough * 0.4 + edge_strength * 0.6
+    roughness = np.clip(roughness, 0.05, 0.95)
+    r_range = roughness.max() - roughness.min()
+    if r_range > 1e-8:
+        roughness = (roughness - roughness.min()) / r_range
+    # Bias towards mid-range roughness (most real surfaces)
+    roughness = 0.3 + roughness * 0.5
+    return Image.fromarray(np.clip(roughness * 255, 0, 255).astype(np.uint8), mode='L')
 
 def generate_ao_map(img: Image.Image) -> Image.Image:
-    """Ambient Occlusion: local contrast and edge darkening."""
+    """Ambient Occlusion: multi-scale crevice darkening."""
     gray = np.array(img.convert('L'), dtype=np.float64) / 255.0
-    # Multi-scale AO simulation
-    blur_small = ndimage.gaussian_filter(gray, sigma=2)
-    blur_large = ndimage.gaussian_filter(gray, sigma=8)
-    # AO = difference between scales (crevices are darker)
-    ao = 1.0 - np.abs(blur_small - blur_large) * 3
+    # Multi-scale AO
+    scales = [2, 4, 8, 16]
+    ao = np.ones_like(gray)
+    for sigma in scales:
+        blurred = ndimage.gaussian_filter(gray, sigma=sigma)
+        # Crevices are where fine detail is darker than surrounding area
+        diff = gray - blurred
+        crevice = np.clip(-diff * 2, 0, 1)
+        ao *= (1.0 - crevice * 0.3)
+    # Normalize and enhance contrast
     ao = np.clip(ao, 0, 1)
-    # Enhance
-    ao = np.power(ao, 0.8)
+    ao = np.power(ao, 0.6)
+    # AO is generally bright (1.0) with dark crevices
+    ao = 0.3 + ao * 0.7
     return Image.fromarray((ao * 255).astype(np.uint8), mode='L')
 
 def generate_metallic_map(img: Image.Image) -> Image.Image:
-    """Metallic map: based on color saturation analysis."""
+    """Metallic map: mostly BLACK. Only truly metallic-looking areas are bright."""
     rgb = _img_to_array(img.convert('RGB'))
     r, g, b = rgb[:,:,0], rgb[:,:,1], rgb[:,:,2]
-    # Low saturation + high brightness = metallic
     max_c = np.maximum(np.maximum(r, g), b)
     min_c = np.minimum(np.minimum(r, g), b)
     saturation = (max_c - min_c) / (max_c + 1e-8)
     luminance = 0.299 * r + 0.587 * g + 0.114 * b
-    # Metallic areas: low saturation, moderate-high luminance
-    metallic = (1.0 - saturation) * luminance
-    metallic = np.power(metallic, 1.5)
-    metallic = (metallic - metallic.min()) / (metallic.max() - metallic.min() + 1e-8)
+    # Metallic detection: low saturation + high reflectance
+    # Most surfaces are NOT metal — this should be mostly black
+    metal_score = (1.0 - saturation) * luminance
+    # Very aggressive thresholding — only truly metallic areas
+    threshold = 0.6
+    metallic = np.where(metal_score > threshold, 
+                        (metal_score - threshold) / (1.0 - threshold), 
+                        0)
+    metallic = np.power(metallic, 2.0)  # Even more aggressive
+    metallic = np.clip(metallic, 0, 1)
     return Image.fromarray((metallic * 255).astype(np.uint8), mode='L')
 
 def generate_emissive_map(img: Image.Image) -> Image.Image:
-    """Emissive map: extract bright/hot areas."""
+    """Emissive map: MOSTLY BLACK. Only extremely bright/saturated spots glow."""
     rgb = _img_to_array(img.convert('RGB'))
     luminance = 0.299 * rgb[:,:,0] + 0.587 * rgb[:,:,1] + 0.114 * rgb[:,:,2]
-    # Only keep very bright areas (threshold)
-    threshold = 0.75
-    emissive = np.where(luminance > threshold, (luminance - threshold) / (1.0 - threshold), 0)
-    emissive = np.power(emissive, 0.5)  # soften falloff
+    max_c = np.maximum(np.maximum(rgb[:,:,0], rgb[:,:,1]), rgb[:,:,2])
+    min_c = np.minimum(np.minimum(rgb[:,:,0], rgb[:,:,1]), rgb[:,:,2])
+    saturation = (max_c - min_c) / (max_c + 1e-8)
+    # Emissive = very bright OR highly saturated+bright (neon, lights, screens)
+    bright_mask = luminance > 0.85
+    saturated_bright = (saturation > 0.5) & (luminance > 0.6)
+    emissive_mask = bright_mask | saturated_bright
+    # Soft falloff from mask
+    emissive = np.where(emissive_mask, luminance, 0)
+    # Blur slightly for glow effect
+    emissive = ndimage.gaussian_filter(emissive, sigma=1.5)
+    # Re-threshold to keep it mostly black
+    emissive = np.where(emissive > 0.15, emissive, 0)
+    emissive = np.clip(emissive, 0, 1)
     return Image.fromarray((emissive * 255).astype(np.uint8), mode='L')
 
 PBR_GENERATORS = {

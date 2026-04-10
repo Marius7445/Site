@@ -48,27 +48,32 @@ function Dropdown({ value, options, onChange, placeholder }) {
   const selected = options.find(o => o.id === value);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} data-testid="category-dropdown">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between gap-2 px-4 py-3 bg-[#0A0A0A] border border-white/10 rounded-2xl text-left"
+        className="w-full flex items-center justify-between gap-2 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-left"
       >
-        <span className={selected ? 'text-white' : 'text-gray-500'}>
-          {selected?.label || placeholder}
-        </span>
-        <ChevronDown size={18} className={`text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <div className="flex items-center gap-2">
+          {selected?.icon && <selected.icon size={16} style={{ color: PIN_COLORS[selected.id] || '#D4AF37' }} />}
+          <span className={selected ? 'text-white' : 'text-white/30'}>
+            {selected?.label || placeholder}
+          </span>
+        </div>
+        <ChevronDown size={16} className={`text-[#A1A1AA] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute z-50 w-full mt-2 py-2 bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-xl animate-fade-up">
+        <div className="absolute z-50 w-full mt-1 py-1 bg-[#111] border border-white/10 rounded-lg shadow-2xl animate-fade-up max-h-60 overflow-y-auto">
           {options.map(option => (
             <button
+              type="button"
               key={option.id}
               onClick={() => { onChange(option.id); setOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                value === option.id ? 'bg-[#D4AF37] text-black' : 'hover:bg-white/5'
+              className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors text-sm ${
+                value === option.id ? 'bg-[#D4AF37]/20 text-[#D4AF37]' : 'hover:bg-white/5 text-white'
               }`}
             >
-              {option.icon && <option.icon size={18} />}
+              {option.icon && <option.icon size={16} style={{ color: PIN_COLORS[option.id] || '#A1A1AA' }} />}
               {option.label}
             </button>
           ))}
@@ -540,27 +545,26 @@ function AddMappingModal({ onClose, onSuccess }) {
     name: '',
     description: '',
     category: 'interior',
-    x: 200,
-    y: 500,
+    x: null,
+    y: null,
     video_url: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [placingPin, setPlacingPin] = useState(false);
 
   const handleMapClick = (e) => {
-    if (!placingPin) return;
-    
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 400;
     const y = ((e.clientY - rect.top) / rect.height) * 800;
-    
     setFormData(prev => ({ ...prev, x: Math.round(x), y: Math.round(y) }));
-    setPlacingPin(false);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (formData.x === null || formData.y === null) {
+      setError('Cliquez sur la carte pour placer votre pin');
+      return;
+    }
     setLoading(true);
     setError('');
 
@@ -576,50 +580,96 @@ function AddMappingModal({ onClose, onSuccess }) {
 
   return (
     <div className="modal-overlay" onClick={onClose} data-testid="add-mapping-modal">
-      <div className="modal-content max-w-3xl w-full m-4" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-4 border-b border-white/5">
+      <div className="modal-content max-w-4xl w-full m-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-white/[0.08]">
           <h3 className="text-lg font-semibold flex items-center gap-2">
             <Crown size={20} className="text-[#D4AF37]" />
             Ajouter un mapping
           </h3>
-          <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full">
+          <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-lg">
             <X size={20} />
           </button>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6 p-4">
+        <div className="grid md:grid-cols-2 gap-0">
+          {/* Map - Click to Place */}
+          <div className="relative border-r border-white/[0.08]">
+            <div className="p-4 border-b border-white/[0.08]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
+                {formData.x !== null ? `Pin placé: ${formData.x}, ${formData.y}` : 'Cliquez sur la carte pour placer le pin'}
+              </p>
+            </div>
+            <div 
+              className="relative cursor-crosshair"
+              onClick={handleMapClick}
+              data-testid="map-click-area"
+            >
+              <img
+                src={LOS_SANTOS_MAP}
+                alt="Los Santos Map"
+                className="w-full"
+                draggable={false}
+              />
+              {formData.x !== null && formData.y !== null && (
+                <div
+                  className="absolute z-10 animate-fade-up"
+                  style={{
+                    left: `${(formData.x / 400) * 100}%`,
+                    top: `${(formData.y / 800) * 100}%`,
+                    transform: 'translate(-50%, -100%)'
+                  }}
+                >
+                  <div className="flex flex-col items-center">
+                    <MapPin 
+                      size={28} 
+                      fill={PIN_COLORS[formData.category] || '#D4AF37'} 
+                      className="drop-shadow-lg"
+                      style={{ color: PIN_COLORS[formData.category] || '#D4AF37' }}
+                    />
+                    <div 
+                      className="w-2 h-2 rounded-full -mt-1"
+                      style={{ backgroundColor: PIN_COLORS[formData.category] || '#D4AF37', boxShadow: `0 0 8px ${PIN_COLORS[formData.category] || '#D4AF37'}` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="p-5 space-y-4">
             {error && (
-              <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
+              <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm" data-testid="mapping-error">
                 {error}
               </div>
             )}
 
             <div>
-              <label className="text-sm text-gray-400 mb-1.5 block">Nom</label>
+              <label className="text-xs font-bold uppercase tracking-[0.15em] text-[#A1A1AA] mb-1.5 block">Nom</label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                 placeholder="Nom du mapping"
                 required
+                data-testid="mapping-name-input"
               />
             </div>
 
             <div>
-              <label className="text-sm text-gray-400 mb-1.5 block">Description</label>
+              <label className="text-xs font-bold uppercase tracking-[0.15em] text-[#A1A1AA] mb-1.5 block">Description</label>
               <textarea
                 value={formData.description}
                 onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                placeholder="Description..."
+                placeholder="Description du mapping..."
                 rows={3}
                 className="resize-none"
+                data-testid="mapping-desc-input"
               />
             </div>
 
             <div>
-              <label className="text-sm text-gray-400 mb-1.5 block">Catégorie</label>
+              <label className="text-xs font-bold uppercase tracking-[0.15em] text-[#A1A1AA] mb-1.5 block">Catégorie</label>
               <Dropdown
                 value={formData.category}
                 options={CATEGORIES.filter(c => c.id !== 'all')}
@@ -629,90 +679,31 @@ function AddMappingModal({ onClose, onSuccess }) {
             </div>
 
             <div>
-              <label className="text-sm text-gray-400 mb-1.5 block">URL Vidéo (optionnel)</label>
+              <label className="text-xs font-bold uppercase tracking-[0.15em] text-[#A1A1AA] mb-1.5 block">URL Vidéo (optionnel)</label>
               <input
                 type="url"
                 value={formData.video_url}
                 onChange={(e) => setFormData(prev => ({ ...prev, video_url: e.target.value }))}
                 placeholder="https://youtube.com/..."
+                data-testid="mapping-video-input"
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm text-gray-400 mb-1.5 block">Position X</label>
-                <input
-                  type="number"
-                  value={formData.x}
-                  onChange={(e) => setFormData(prev => ({ ...prev, x: parseFloat(e.target.value) }))}
-                  min={0}
-                  max={400}
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-sm text-gray-400 mb-1.5 block">Position Y</label>
-                <input
-                  type="number"
-                  value={formData.y}
-                  onChange={(e) => setFormData(prev => ({ ...prev, y: parseFloat(e.target.value) }))}
-                  min={0}
-                  max={800}
-                  required
-                />
-              </div>
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || formData.x === null}
               className="btn-gold w-full justify-center py-3"
+              data-testid="create-mapping-btn"
             >
               {loading ? <Loader2 size={18} className="animate-spin" /> : 'Créer le mapping'}
             </button>
+            
+            {formData.x === null && (
+              <p className="text-center text-[#A1A1AA] text-xs">
+                Cliquez sur la carte à gauche pour choisir l'emplacement
+              </p>
+            )}
           </form>
-
-          {/* Mini Map for Pin Placement */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Position sur la carte</label>
-              <button
-                type="button"
-                onClick={() => setPlacingPin(true)}
-                className={`text-xs px-3 py-1 rounded-full transition-colors ${
-                  placingPin 
-                    ? 'bg-[#D4AF37] text-black' 
-                    : 'bg-white/5 hover:bg-white/10'
-                }`}
-              >
-                {placingPin ? 'Cliquez sur la carte' : 'Placer le pin'}
-              </button>
-            </div>
-            <div 
-              className={`relative rounded-2xl overflow-hidden cursor-${placingPin ? 'crosshair' : 'default'}`}
-              onClick={handleMapClick}
-              style={{ backgroundColor: '#4FA3D1' }}
-            >
-              <img
-                src={LOS_SANTOS_MAP}
-                alt="Mini map"
-                className="w-full"
-                draggable={false}
-              />
-              {/* Current pin position */}
-              <div
-                className="absolute w-4 h-4 rounded-full bg-[#D4AF37] border-2 border-white shadow-lg"
-                style={{
-                  left: `${(formData.x / 400) * 100}%`,
-                  top: `${(formData.y / 800) * 100}%`,
-                  transform: 'translate(-50%, -50%)'
-                }}
-              />
-            </div>
-            <p className="text-xs text-gray-500 mt-2 text-center">
-              Position: {formData.x}, {formData.y}
-            </p>
-          </div>
         </div>
       </div>
     </div>

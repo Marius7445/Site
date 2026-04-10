@@ -142,10 +142,31 @@ export default function ProfilePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
         
         {isOwnProfile && isPremium && (
-          <button className="absolute top-4 right-4 btn-secondary">
+          <label className="absolute top-4 right-4 btn-secondary cursor-pointer">
             <Camera size={18} />
             Changer la bannière
-          </button>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const formData = new FormData();
+                formData.append('file', f);
+                try {
+                  const res = await axios.post(`${API_URL}/api/users/me/banner`, formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                  });
+                  setProfile(res.data);
+                  updateUser(res.data);
+                } catch (err) {
+                  console.error('Error uploading banner:', err);
+                }
+              }}
+              data-testid="banner-upload-input"
+            />
+          </label>
         )}
       </div>
 
